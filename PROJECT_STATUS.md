@@ -1,5 +1,11 @@
 # PressGo project status
 
+## Flutter customer and driver apps
+
+The Flutter workspace implements customer booking, tracking, reviews and account management plus driver assignments, pickup, external directions and delivery history against the same API as the web app. See [mobile setup](mobile/README.md). Native device acceptance, signed distribution and the iOS build remain open.
+
+Flutter 3.44.0 resolved the workspace lockfile and passed static analysis. Six local tests passed across the shared client and both apps. The driver pickup test caught a refresh callback that returned a Future from setState. It passed after correcting the callback. Android CI builds a debug APK for each app. Local Android and iOS toolchains are incomplete.
+
 ## Milestone 2 · Cross-role workflows
 
 Implemented on development/v1-release from clean commit 56b22cf. The booking-to-review lifecycle and its cancellation, rejection and refund branches passed local acceptance.
@@ -9,7 +15,7 @@ Implemented on development/v1-release from clean commit 56b22cf. The booking-to-
 - Order details support recording a manual receipt and a full refund. Admin Payments can open any order by ID. Cancellation preserves the payment record. An operator records a refund after returning funds. Paid commission records remain auditable and refunded orders leave recognized revenue. The server rejects collection on closed orders and refuses reopening a refunded payment.
 - Customers can read published reviews on the shop page. Admins can hide and restore them. The additive review-visibility migration preserves existing reviews. Swagger matches 47 mounted operations across 42 paths.
 - Verification ran on disposable PostgreSQL 18 databases. All six migrations applied. Upgrading a database with a pre-existing review preserved its ID, content and public visibility. Prisma validate, generate and migrate diff passed. The expanded isolated-workflow regression covered multiple shops, refunds and their effect on commission, moderation, ownership and competing pickup/cancellation. Jest passed 21 tests and the web polling test passed. Vite built 125 modules. No web or backend lint/typecheck scripts exist.
-- Headless Chrome exercised shop creation and switching, moderation, driver history, profile persistence, booking, cancellation, cash receipt, refund, navigation and cross-tab logout. Build output still warns about Browserslist data and the pg driver warns about overlapping queries. Docker remains unavailable locally.
+- Headless Chrome exercised shop creation and switching, moderation, driver history, profile persistence, booking, cancellation, cash receipt, refund, navigation and cross-tab logout. Build output still warns about Browserslist data and the pg driver warns about overlapping queries. Docker remains unavailable locally. The [hosted verification run](https://github.com/KTSasindu/PressGo/actions/runs/46740332177) passed the container, migration and isolated workflow checks.
 
 Manual check: on a disposable database follow QUICK_START.md. Create a second shop in Admin → Shops, switch to it as owner and add a service. Book as customer, accept and dispatch, then cancel before pickup. Check the driver history and customer timeline. On another order record cash, return the funds in the demo scenario and record the refund. Hide and restore a completed-order review and verify its shop-page visibility.
 
@@ -24,7 +30,7 @@ Inspected development/v1-release at 3f8366c on 2026-12-02. The working tree was 
 
 ## Milestone 1 outcome
 
-Local acceptance passed on Node 24.16.0 and PostgreSQL 18 using a new temporary cluster. The local Docker runtime and a hosted GitHub Actions run remain unverified. The Compose service targets PostgreSQL 17.
+Local acceptance passed on Node 24.16.0 and PostgreSQL 18 using a new temporary cluster. Local Docker was unavailable. Hosted Docker verification subsequently passed with Milestone 2. The Compose service targets PostgreSQL 17.
 
 | Area | Repair and effect |
 | --- | --- |

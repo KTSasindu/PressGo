@@ -1,6 +1,6 @@
 # PressGo roadmap
 
-Milestone 1 implementation and local acceptance checks are complete. Docker runtime and hosted CI execution remain open verification items. Milestone 2 core acceptance passed on PostgreSQL and in Chrome. Continue web accessibility, production hardening and deployment checks alongside Flutter work against the verified contracts. Work in milestone order. Record executed checks and release gates in PROJECT_STATUS.md.
+Milestone 1 implementation and local acceptance checks are complete. Hosted CI passed Docker startup, migrations and the isolated workflow. Milestone 2 core acceptance passed on PostgreSQL and in Chrome. Continue web accessibility, production hardening and deployment checks alongside Flutter work against the verified contracts. Customer and driver Flutter workflows are implemented. Native build and device release gates remain. Record executed checks and release gates in PROJECT_STATUS.md.
 
 | Priority | Milestone | Acceptance criteria |
 | --- | --- | --- |
@@ -10,4 +10,4 @@ Milestone 1 implementation and local acceptance checks are complete. Docker runt
 | 4 | Production hardening | Audit authorization on every read and write, token lifecycle, production environment, CORS, trusted proxy configuration, rate limiting, logging and demo restrictions. Exercise concurrent dispatch, status and payment writes, refunds and commission reconciliation. |
 | 5 | Automated acceptance | Run HTTP and database-backed cross-role tests with separate identities and an isolated PostgreSQL instance. Cover denied ownership, stale tokens, invalid transitions, concurrent writes, payment amounts, notifications and commissions. Add browser coverage for booking and role navigation. |
 | 6 | Deployment readiness | Rehearse clean migration and server startup, web deep links, HTTPS, health and CI on the deployment topology. Document Vercel, Render and Neon configuration and recovery. Public deployment requires approval. |
-| 7 | Flutter preparation | After web and API core acceptance passes, freeze verified contracts and examples, then plan mobile/customer_app and mobile/driver_app against the same API. Document payment capabilities and supported navigation before implementing mobile screens. |
+| 7 | Flutter apps | Customer and driver workflows use the verified API. Build both platforms, exercise signed-in workflows on devices, check secure-storage recovery and external directions, and prepare signed releases. |

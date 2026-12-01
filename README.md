@@ -1,6 +1,6 @@
 # PressGo — Smart Laundry Aggregation Platform
 
-PressGo is a full-stack laundry aggregation platform that connects customers, laundry owners, drivers, and administrators through a single web-based system. It combines order management, service discovery, delivery dispatch, role-based dashboards, and operational tooling into one practical workflow.
+PressGo is a full-stack laundry aggregation platform that connects customers, laundry owners, drivers, and administrators through one API shared by the web platform and two Flutter apps. It combines order management, service discovery, delivery dispatch, role-based dashboards, and operational tooling into one practical workflow.
 
 ## Overview
 
@@ -122,6 +122,10 @@ PressGo/
 │   │   ├── routes/
 │   │   └── utils/
 │   └── package.json
+├── mobile/
+│   ├── customer_app/
+│   ├── driver_app/
+│   └── pressgo_mobile/
 ├── .github/
 │   └── workflows/
 ├── docker-compose.yml
@@ -161,6 +165,7 @@ npm test
 
 ## Deployment and project status
 
+- [Mobile setup and verification](mobile/README.md) for the customer and driver apps.
 - [Deployment guide](DEPLOYMENT.md) for Vercel, Render and Neon.
 - [Project status](PROJECT_STATUS.md) for verified capabilities, limitations and manual testing.
 - [Roadmap](ROADMAP.md) for acceptance criteria, including the gate for Flutter development.
@@ -171,7 +176,6 @@ npm test
 - Online payment gateway integration
 - Maps / GPS delivery tracking
 - WebSocket real-time updates
-- Mobile application
 - Cloud deployment
 - Advanced analytics
 
