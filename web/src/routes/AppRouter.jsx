@@ -21,7 +21,9 @@ function AppRouter() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/laundries/:id" element={<LaundryDetailsPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/laundries/:id" element={<LaundryDetailsPage />} />
+        </Route>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route

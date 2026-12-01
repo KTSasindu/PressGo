@@ -1,8 +1,9 @@
+import { pollWhileVisible } from "../../utils/polling.js";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
-import { getUser } from "../../utils/authStorage.js";
+import { dashboardPaths, getUser } from "../../utils/authStorage.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import {
   formatRelativeTime,
@@ -151,7 +152,6 @@ function OrderDetailsPage() {
           setLastUpdatedAt(new Date().toISOString());
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (!isMounted) {
           return;
@@ -172,23 +172,16 @@ function OrderDetailsPage() {
     };
 
     fetchOrder();
-    const intervalId = setInterval(() => {
-      fetchOrder(false);
-    }, 20000);
+    const stopPolling = pollWhileVisible(() => fetchOrder(false));
 
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
+      stopPolling();
     };
   }, [id]);
 
   const currentTimelineIndex = getTimelineIndex(order?.status);
-  const dashboardPath =
-    {
-      ADMIN: "/admin/dashboard",
-      LAUNDRY_OWNER: "/owner/dashboard",
-      CUSTOMER: "/customer/dashboard",
-    }[user?.role] || "/";
+  const dashboardPath = dashboardPaths[user?.role] || "/";
   const canReview =
     user?.role === "CUSTOMER" &&
     order?.status === "COMPLETED" &&
@@ -227,7 +220,6 @@ function OrderDetailsPage() {
       setReviewSuccess("Review submitted successfully.");
       setComment("");
     } catch (submitError) {
-      console.error(submitError);
       setReviewError(getApiErrorMessage(submitError, "Unable to submit your review right now."));
     } finally {
       setReviewSubmitting(false);
@@ -336,7 +328,7 @@ function OrderDetailsPage() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
-              <span>Auto-refresh every 20 seconds</span>
+              <span>Refreshes every minute while visible</span>
               <span>
                 Last updated{" "}
                 {lastUpdatedAt ? formatRelativeTime(lastUpdatedAt, now) : "N/A"}

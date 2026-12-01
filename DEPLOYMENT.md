@@ -1,232 +1,29 @@
-# PressGo Deployment Guide
+# PressGo deployment guide
 
-This document prepares PressGo for v1.0 deployment using:
+This is a deployment plan. Hosting and external account changes require approval. Current verification and outstanding release gates are in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-- Frontend: Vercel
-- Backend: Render
-- Database: Neon PostgreSQL
+## Backend and database
 
-This guide does not deploy the project automatically. It documents the required configuration, environment variables, and verification steps.
+Use Node 24 with the Render service root set to `backend`. Supply a Neon PostgreSQL connection URI with TLS in `DATABASE_URL`. Set `NODE_ENV=production`, a privately generated `JWT_SECRET` of at least 32 characters, and `FRONTEND_URL` to the exact HTTPS frontend origin, without a trailing slash. Render supplies `PORT`. Keep database and signing credentials on the backend.
 
-## Deployment Plan
+| Stage | Command | Purpose |
+| --- | --- | --- |
+| Build | `npm ci --include=dev && npx --no-install prisma generate` | Install the locked Prisma CLI and generate the client for the target runtime. |
+| Release | `npx --no-install prisma migrate deploy` | Apply checked-in migrations once in the approved release environment before serving traffic. Use an authorized direct migration connection when required by the database configuration. |
+| Start | `npm start` | Start Express on the host-provided port. |
 
-1. Create a Neon PostgreSQL database.
-2. Copy the Neon connection string and set it as `DATABASE_URL` in the backend hosting environment.
-3. Deploy the backend service to Render.
-4. Deploy the frontend app to Vercel.
-5. Set `VITE_API_URL` in Vercel to the deployed backend API URL.
-6. Run Prisma migrations against the production database.
-7. Optionally seed demo data if a non-empty demo environment is needed.
+If a hosting plan lacks a release command, use an approved release job for migrations. Review pending SQL, take a backup and establish recovery steps before changing a persistent database. Keep demo seeding confined to disposable non-production databases. Generating the client requires a configured datasource URL and makes no schema changes.
 
-## Target Hosting
+## Web
 
-### Database
+Use the Vite preset, Node 24, root `web`, install command `npm ci`, build command `npm run build` and output directory `dist`. Set `VITE_API_URL` to the HTTPS backend origin followed by `/api` before the build. The variable is public and compiled into the bundle. The checked-in Vercel rewrite supports direct entry and refresh on React Router URLs.
 
-- Neon PostgreSQL
+## Release checks
 
-### Backend
+- Check `GET /` for process liveness, then `GET /api/laundries/active` for database connectivity and applied schema. Inspect `/api/docs/` on the same origin.
+- Load and refresh a nested customer, owner, driver and admin route. Check login, CORS, notifications, order placement, dispatch, delivery and payment reconciliation using approved test identities.
+- Verify the actual reverse proxy chain and rate limiting across clients. Proxy trust must match the hosting topology. Memory-backed limits are per process.
+- Confirm logs omit secrets, database URLs and bearer tokens. Store production values in host secret settings. Validate backups, rollback procedure and migration permissions in staging.
+- Run the GitHub Actions workflow on a Linux runner. It installs both lockfiles, validates and generates Prisma, runs Jest, builds Vite, and exercises Compose plus migrations and the cross-role regression on a disposable runner.
 
-- Render Web Service
-
-### Frontend
-
-- Vercel
-
-## Backend Deployment
-
-### Recommended Render Settings
-
-- Runtime: Node
-- Root directory: `backend`
-- Build command:
-
-```bash
-npm install
-```
-
-- Start command:
-
-```bash
-npm start
-```
-
-### Backend Production Environment Variables
-
-Set these in Render:
-
-```env
-DATABASE_URL=your_neon_postgres_connection_string
-JWT_SECRET=your_strong_secret
-PORT=5050
-FRONTEND_URL=https://your-frontend-url.vercel.app
-NODE_ENV=production
-```
-
-### Backend Production Notes
-
-- `DATABASE_URL` should point to the Neon database.
-- `JWT_SECRET` should be a strong private secret.
-- `FRONTEND_URL` should match the deployed Vercel domain to support CORS.
-- `PORT` is typically injected by Render, but keeping it configured is fine because the backend already supports it.
-
-## Frontend Deployment
-
-### Recommended Vercel Settings
-
-- Framework preset: Vite
-- Root directory: `web`
-- Build command:
-
-```bash
-npm run build
-```
-
-- Output directory:
-
-```bash
-dist
-```
-
-### Frontend Production Environment Variable
-
-Set this in Vercel:
-
-```env
-VITE_API_URL=https://your-backend-url/api
-```
-
-Example:
-
-```env
-VITE_API_URL=https://pressgo-backend.onrender.com/api
-```
-
-## Prisma Migration Workflow
-
-After the backend is connected to Neon, run Prisma migrations against the production database.
-
-From the backend project:
-
-```bash
-cd backend
-npx prisma migrate deploy
-```
-
-If you need to validate the schema before release:
-
-```bash
-npx prisma validate
-```
-
-## Optional Demo Data Seeding
-
-If you want demo accounts and sample data in a staging or portfolio environment:
-
-```bash
-cd backend
-npx prisma db seed
-```
-
-Do not seed demo data into a real production environment unless that is explicitly intended.
-
-## Local-to-Production Environment Mapping
-
-### Backend
-
-Current local template:
-
-```env
-DATABASE_URL="postgresql://username:password@localhost:5432/pressgo_db?schema=public"
-JWT_SECRET="change_this_secret"
-PORT=5050
-FRONTEND_URL=http://localhost:5173
-NODE_ENV=development
-```
-
-Production replacement:
-
-```env
-DATABASE_URL=your_neon_postgres_connection_string
-JWT_SECRET=your_strong_secret
-PORT=5050
-FRONTEND_URL=https://your-frontend-url.vercel.app
-NODE_ENV=production
-```
-
-### Frontend
-
-Local template:
-
-```env
-VITE_API_URL=http://localhost:5050/api
-```
-
-Production replacement:
-
-```env
-VITE_API_URL=https://your-backend-url/api
-```
-
-## Deployment Verification Checklist
-
-After deployment, verify:
-
-- Backend root URL works
-- Swagger URL works
-- Frontend loads successfully
-- Login works
-- Customer order flow works
-- Admin dashboard works
-
-Suggested checks:
-
-### Backend
-
-- `GET https://your-backend-url/`
-- `GET https://your-backend-url/api/docs`
-
-### Frontend
-
-- Open the Vercel URL
-- Log in with a seeded or production account
-- Confirm role-based navigation works
-- Confirm API requests point to the deployed backend
-
-## Useful Commands
-
-### Backend Local
-
-```bash
-cd backend
-npm install
-npm run dev
-```
-
-### Backend Production Entry
-
-```bash
-cd backend
-npm start
-```
-
-### Frontend Local
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-### Frontend Production Build
-
-```bash
-cd web
-npm run build
-```
-
-## Final Notes
-
-- This guide prepares PressGo for deployment but does not perform deployment automatically.
-- Keep secrets in Render and Vercel environment settings only.
-- Confirm the deployed frontend URL is reflected in backend `FRONTEND_URL`.
-- Confirm the deployed backend URL is reflected in frontend `VITE_API_URL`.
+Local Docker settings and core verification commands are documented in [QUICK_START.md](QUICK_START.md).

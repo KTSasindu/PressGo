@@ -30,7 +30,6 @@ function UserManagementPage() {
       const response = await apiClient.get("/admin/users");
       setUsers(response.data?.users || []);
     } catch (fetchError) {
-      console.error(fetchError);
       setError(getApiErrorMessage(fetchError, "Unable to load platform users right now."));
     } finally {
       setLoading(false);
@@ -76,7 +75,6 @@ function UserManagementPage() {
       );
       setSuccessMessage("User role updated successfully.");
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to update this user's role right now."));
     } finally {
       setUpdatingUserId(null);
@@ -100,7 +98,6 @@ function UserManagementPage() {
       setUsers((current) => current.filter((user) => user.id !== userId));
       setSuccessMessage(response.data?.message || "User deleted successfully.");
     } catch (deleteError) {
-      console.error(deleteError);
       setError(getApiErrorMessage(deleteError, "Unable to delete this user right now."));
     } finally {
       setDeletingUserId(null);

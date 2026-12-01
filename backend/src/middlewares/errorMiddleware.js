@@ -1,35 +1,8 @@
-export const notFound = (req, res, next) => {
-  const error = new Error(`Route not found - ${req.originalUrl}`);
-  res.status(404);
-  next(error);
-};
+export const notFound = (req, res) => res.status(404).json({ message: "Route not found" });
 
 export const errorHandler = (err, req, res, next) => {
-  const statusCode =
-    res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
-
-  if (process.env.NODE_ENV === "production") {
-    console.error("Error:", {
-      message: err.message,
-      path: req.originalUrl,
-      method: req.method,
-      statusCode,
-    });
-  } else {
-    console.error("Error:", {
-      message: err.message,
-      stack: err.stack,
-      path: req.originalUrl,
-      method: req.method,
-      statusCode,
-    });
-  }
-
-  res.status(statusCode).json({
-    message:
-      statusCode >= 500 && process.env.NODE_ENV === "production"
-        ? "Internal server error"
-        : err.message || "Server error",
-    stack: process.env.NODE_ENV === "production" ? undefined : err.stack,
-  });
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 600 ? err.status : 500;
+  console.error("Request failed", { method: req.method, status, code: err.code ?? err.name });
+  res.status(status).json({ message: status === 400 ? "Invalid request" : status === 413 ? "Request too large" : "Server error" });
 };

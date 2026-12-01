@@ -1,5 +1,7 @@
 import swaggerJSDoc from "swagger-jsdoc";
 
+import { fileURLToPath } from "node:url";
+
 const options = {
   definition: {
     openapi: "3.0.0",
@@ -10,8 +12,8 @@ const options = {
     },
     servers: [
       {
-        url: "http://localhost:5050",
-        description: "Local development server",
+        url: "/",
+        description: "Current API host",
       },
     ],
     components: {
@@ -24,7 +26,7 @@ const options = {
       },
     },
   },
-  apis: ["./src/routes/*.js"],
+  apis: [fileURLToPath(new URL("../routes/*.js", import.meta.url))],
 };
 
 const swaggerSpec = swaggerJSDoc(options);

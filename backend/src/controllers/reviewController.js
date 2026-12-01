@@ -58,7 +58,7 @@ export const createReview = async (req, res) => {
       review,
     });
   } catch (error) {
-    console.error("Create review error:", error);
+    console.error("Create review error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -75,7 +75,7 @@ export const getShopReviews = async (req, res) => {
       },
       include: {
         order: {
-          include: {
+          select: {
             customer: {
               select: {
                 id: true,
@@ -92,7 +92,7 @@ export const getShopReviews = async (req, res) => {
 
     res.json({ reviews });
   } catch (error) {
-    console.error("Get shop reviews error:", error);
+    console.error("Get shop reviews error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -121,7 +121,7 @@ export const getAllReviews = async (req, res) => {
 
     res.json({ reviews });
   } catch (error) {
-    console.error("Get reviews error:", error);
+    console.error("Get reviews error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };

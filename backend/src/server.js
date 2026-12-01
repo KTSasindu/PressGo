@@ -87,11 +87,10 @@ app.use(
     },
   })
 );
+morgan.token("path", (req) => req.originalUrl.split("?")[0]);
 app.use(
   morgan(
-    config.nodeEnv === "production"
-      ? "tiny"
-      : ":method :url :status :response-time ms"
+    ":method :path :status :response-time ms"
   )
 );
 app.use(express.json());
@@ -106,7 +105,7 @@ app.get("/", (req, res) => {
 // API routes
 app.use("/api", apiLimiter);
 app.use("/api/auth", authLimiter, authRoutes);
-app.use("/api/test", testRoutes);
+if (config.nodeEnv !== "production") app.use("/api/test", testRoutes);
 app.use("/api/laundries", laundryRoutes);
 app.use("/api/services", serviceRoutes);
 app.use("/api/orders", orderRoutes);

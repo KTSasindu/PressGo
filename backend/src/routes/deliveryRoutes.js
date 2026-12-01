@@ -29,7 +29,7 @@ const router = express.Router();
  * /api/deliveries/assign:
  *   post:
  *     summary: Assign a driver to an order
- *     description: Allows an admin or laundry owner to assign a driver to an order for delivery handling.
+ *     description: Allows an admin to assign a driver to an order for delivery handling.
  *     tags:
  *       - Deliveries
  *     security:
@@ -53,6 +53,9 @@ const router = express.Router();
  *               pickupNote:
  *                 type: string
  *                 example: Call the customer before pickup
+ *               deliveryNote:
+ *                 type: string
+ *                 description: Optional instructions for the final handoff
  *     responses:
  *       201:
  *         description: Driver assigned successfully
@@ -70,7 +73,7 @@ const router = express.Router();
 router.post(
   "/assign",
   authMiddleware,
-  allowRoles("ADMIN", "LAUNDRY_OWNER"),
+  allowRoles("ADMIN"),
   validate(assignDriverSchema),
   assignDriver
 );

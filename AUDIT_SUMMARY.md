@@ -1,5 +1,8 @@
 # 🎯 PressGo Audit - Executive Summary
 
+> Historical snapshot from May 2026. Current verification results and release gates are maintained in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+
 ## Project Status: ✅ PASSED - PRODUCTION READY
 
 **Date**: May 25, 2026  

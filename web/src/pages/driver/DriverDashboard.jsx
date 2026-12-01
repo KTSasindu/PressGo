@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "../../utils/polling.js";
 import { useEffect, useMemo, useState } from "react";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
@@ -89,7 +90,6 @@ function DriverDashboard() {
 
       setLastUpdatedAt(new Date().toISOString());
     } catch (fetchError) {
-      console.error(fetchError);
       setError(getApiErrorMessage(fetchError, "Unable to load your assigned deliveries right now."));
     } finally {
       if (showLoader) {
@@ -114,13 +114,11 @@ function DriverDashboard() {
       );
     }, 1000);
 
-    const refreshId = setInterval(() => {
-      fetchDeliveries(false);
-    }, 20000);
+    const stopPolling = pollWhileVisible(() => fetchDeliveries(false));
 
     return () => {
       clearInterval(tickerId);
-      clearInterval(refreshId);
+      stopPolling();
     };
   }, []);
 
@@ -131,7 +129,6 @@ function DriverDashboard() {
       await apiClient.patch(`/deliveries/${deliveryId}/picked-up`);
       await fetchDeliveries(false);
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to mark this delivery as picked up."));
     } finally {
       setUpdatingDeliveryId(null);
@@ -145,7 +142,6 @@ function DriverDashboard() {
       await apiClient.patch(`/deliveries/${deliveryId}/delivered`, {});
       await fetchDeliveries(false);
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to mark this delivery as delivered."));
     } finally {
       setUpdatingDeliveryId(null);
@@ -427,7 +423,7 @@ function DriverDashboard() {
                 ) : null}
 
                 <div className="mt-6 border-t border-white/10 pt-6">
-                  {!isPickedUp ? (
+                  {!isPickedUp && order?.status === "ACCEPTED_BY_LAUNDRY" ? (
                     <button
                       type="button"
                       className="btn-primary w-full sm:w-auto"
@@ -440,7 +436,7 @@ function DriverDashboard() {
                     </button>
                   ) : null}
 
-                  {isPickedUp && !isDelivered ? (
+                  {!isDelivered && order?.status === "READY_FOR_DELIVERY" ? (
                     <button
                       type="button"
                       className="btn-primary w-full sm:w-auto"

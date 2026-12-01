@@ -129,74 +129,20 @@ PressGo/
 └── README.md
 ```
 
-## Environment Setup
+## Local development
 
-### Backend
+Use Node 24. Install backend and web dependencies from their respective lockfiles. Configure a dedicated PostgreSQL database, set a private signing secret, and generate Prisma Client before starting the API. See [the quick start](QUICK_START.md) for exact commands, the disposable demo setup and Docker instructions.
 
-Use `backend/.env.example` as the template:
-
-```env
-DATABASE_URL="postgresql://username:password@localhost:5432/pressgo_db?schema=public"
-JWT_SECRET="change_this_secret"
-PORT=5050
-FRONTEND_URL=http://localhost:5173
-NODE_ENV=development
-```
-
-### Frontend
-
-Use `web/.env.example` as the template:
-
-```env
-VITE_API_URL=http://localhost:5050/api
-```
-
-## Local Development
-
-### Backend
-
-```bash
-cd backend
-npm install
-npx prisma migrate dev
-npx prisma db seed
-npm run dev
-```
-
-### Frontend
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-### Root Scripts
+From the repository root:
 
 ```bash
 npm run backend:dev
-npm run backend:test
 npm run web:dev
+npm run backend:test
 npm run web:build
 ```
 
-## Demo Accounts
-
-### Admin
-
-- `admin@pressgo.com / 123456`
-
-### Customer
-
-- `kithsiri@pressgo.com / 123456`
-
-### Laundry Owner
-
-- `owner@freshwash.com / 123456`
-
-### Driver
-
-- `driver@pressgo.com / 123456`
+Public registration creates customer accounts. Admins assign operational roles. Demo accounts are available only when an operator explicitly seeds a disposable database with a locally supplied password.
 
 ## API Documentation
 
@@ -213,31 +159,12 @@ cd backend
 npm test
 ```
 
-## Docker
+## Deployment and project status
 
-For local containerized development:
-
-```bash
-docker compose build
-docker compose up
-```
-
-## Deployment
-
-Deployment preparation is documented in:
-
-- [DEPLOYMENT.md](/Users/ktsasindu/Developer/PressGo/DEPLOYMENT.md)
-
-Planned hosting stack:
-
-- Frontend: Vercel
-- Backend: Render
-- Database: Neon PostgreSQL
-
-## Development Status
-
-- Core MVP completed
-- Production deployment planned
+- [Deployment guide](DEPLOYMENT.md) for Vercel, Render and Neon.
+- [Project status](PROJECT_STATUS.md) for verified capabilities, limitations and manual testing.
+- [Roadmap](ROADMAP.md) for acceptance criteria, including the gate for Flutter development.
+- [Engineering instructions](AGENTS.md) for repository conventions.
 
 ## Future Improvements
 

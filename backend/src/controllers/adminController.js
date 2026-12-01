@@ -51,12 +51,14 @@ export const getDashboardStats = async (req, res) => {
     });
 
     const platformRevenueResult = await prisma.commission.aggregate({
+      where: { order: { paymentStatus: "PAID" } },
       _sum: {
         platformAmount: true,
       },
     });
 
     const laundryRevenueResult = await prisma.commission.aggregate({
+      where: { order: { paymentStatus: "PAID" } },
       _sum: {
         laundryShopAmount: true,
       },
@@ -81,7 +83,7 @@ export const getDashboardStats = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Dashboard stats error:", error);
+    console.error("Dashboard stats error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -107,7 +109,7 @@ export const getRecentOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    console.error("Recent orders error:", error);
+    console.error("Recent orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -123,7 +125,7 @@ export const getAllUsers = async (req, res) => {
 
     res.json({ users });
   } catch (error) {
-    console.error("Get users error:", error);
+    console.error("Get users error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -145,7 +147,7 @@ export const getUserById = async (req, res) => {
 
     res.json({ user });
   } catch (error) {
-    console.error("Get user error:", error);
+    console.error("Get user error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -166,6 +168,10 @@ export const updateUserRole = async (req, res) => {
       });
     }
 
+    if (req.user.id === user.id && role !== "ADMIN") {
+      return res.status(400).json({ message: "You cannot remove your own administrator role" });
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: Number(id) },
       data: { role },
@@ -177,7 +183,7 @@ export const updateUserRole = async (req, res) => {
       user: updatedUser,
     });
   } catch (error) {
-    console.error("Update user role error:", error);
+    console.error("Update user role error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -212,7 +218,7 @@ export const deleteUser = async (req, res) => {
       message: "User deleted successfully",
     });
   } catch (error) {
-    console.error("Delete user error:", error);
+    console.error("Delete user error:", error.code ?? error.name);
 
     if (error?.code === "P2003" || error?.code === "P2014") {
       return res.status(400).json({

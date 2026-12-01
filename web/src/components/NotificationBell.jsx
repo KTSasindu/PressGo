@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "../utils/polling.js";
 import { useEffect, useRef, useState } from "react";
 import apiClient from "../api/apiClient.js";
 import { isAuthenticated } from "../utils/authStorage.js";
@@ -35,17 +36,10 @@ function NotificationBell() {
         const response = await apiClient.get("/notifications/my");
 
         if (isMounted) {
-          const sortedNotifications = [...(response.data?.notifications || [])]
-            .sort(
-              (firstNotification, secondNotification) =>
-                new Date(secondNotification?.createdAt || 0).getTime() -
-                new Date(firstNotification?.createdAt || 0).getTime()
-            );
-          setNotifications(sortedNotifications);
+          setError("");
+          setNotifications(response.data.notifications);
         }
       } catch (fetchError) {
-        console.error(fetchError);
-
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load notifications right now."));
         }
@@ -57,13 +51,11 @@ function NotificationBell() {
     };
 
     fetchNotifications();
-    const intervalId = setInterval(() => {
-      fetchNotifications(false);
-    }, 30000);
+    const stopPolling = pollWhileVisible(() => fetchNotifications(false));
 
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
+      stopPolling();
     };
   }, [authenticated]);
 
@@ -100,7 +92,6 @@ function NotificationBell() {
         )
       );
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to update notification."));
     } finally {
       setUpdatingId(null);
@@ -112,14 +103,8 @@ function NotificationBell() {
       setLoading(true);
       setError("");
       const response = await apiClient.get("/notifications/my");
-      const sortedNotifications = [...(response.data?.notifications || [])].sort(
-        (firstNotification, secondNotification) =>
-          new Date(secondNotification?.createdAt || 0).getTime() -
-          new Date(firstNotification?.createdAt || 0).getTime()
-      );
-      setNotifications(sortedNotifications);
+      setNotifications(response.data.notifications);
     } catch (refreshError) {
-      console.error(refreshError);
       setError(getApiErrorMessage(refreshError, "Unable to refresh notifications right now."));
     } finally {
       setLoading(false);
@@ -139,11 +124,7 @@ function NotificationBell() {
       setMarkingAllAsRead(true);
       setError("");
 
-      await Promise.all(
-        unreadNotifications.map((notification) =>
-          apiClient.patch(`/notifications/${notification.id}/read`)
-        )
-      );
+      await apiClient.patch("/notifications/my/read");
 
       setNotifications((currentNotifications) =>
         currentNotifications.map((notification) => ({
@@ -152,7 +133,6 @@ function NotificationBell() {
         }))
       );
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to mark all notifications as read."));
     } finally {
       setMarkingAllAsRead(false);

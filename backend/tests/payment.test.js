@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
-import { createAuthToken, TEST_JWT_SECRET } from "./helpers/auth.js";
+import { createAuthToken } from "./helpers/auth.js";
 import { createMockPrisma } from "./helpers/mockPrisma.js";
 
 const mockPrisma = createMockPrisma();
@@ -13,10 +13,6 @@ const { default: app } = await import("../src/server.js");
 
 describe("Payment routes", () => {
   const adminToken = () => createAuthToken({ id: 1, role: "ADMIN" });
-
-  beforeAll(() => {
-    process.env.JWT_SECRET = TEST_JWT_SECRET;
-  });
 
   beforeEach(() => {
     jest.clearAllMocks();

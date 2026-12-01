@@ -1,5 +1,8 @@
 # 🔍 PressGo Full-Stack Engineering Audit Report
 
+> Historical snapshot from May 2026. Current verification results and release gates are maintained in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+
 **Audit Date**: May 25, 2026  
 **Audit Scope**: Complete backend + frontend codebase analysis  
 **Audit Status**: ✅ **PASSED** - Production-ready with minor notes

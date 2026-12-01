@@ -10,7 +10,6 @@ function RegisterPage() {
     email: "",
     phone: "",
     password: "",
-    role: "CUSTOMER",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -46,8 +45,7 @@ function RegisterPage() {
         Create your PressGo account
       </h1>
       <p className="mt-3 text-sm leading-7 text-slate-300">
-        Register a new account and continue into PressGo with the role that
-        fits your workflow.
+        Create a customer account to book and track your laundry.
       </p>
 
       <form className="mt-8 grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
@@ -93,24 +91,14 @@ function RegisterPage() {
             name="password"
             type="password"
             className="field"
-            placeholder="At least 6 characters"
+            minLength={8}
+            pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,}"
+            title="Use at least 8 characters including uppercase, lowercase and a number."
+            placeholder="8+ characters, upper/lowercase and a number"
             value={formData.password}
             onChange={handleChange}
             required
           />
-        </div>
-        <div>
-          <label className="mb-2 block text-sm text-slate-300">Role</label>
-          <select
-            name="role"
-            className="field"
-            value={formData.role}
-            onChange={handleChange}
-          >
-            <option value="CUSTOMER">CUSTOMER</option>
-            <option value="LAUNDRY_OWNER">LAUNDRY_OWNER</option>
-            <option value="DRIVER">DRIVER</option>
-          </select>
         </div>
         {errorMessage ? (
           <div className="md:col-span-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
