@@ -2,7 +2,6 @@ import bcrypt from "bcryptjs";
 import { jest } from "@jest/globals";
 import request from "supertest";
 import { createMockPrisma } from "./helpers/mockPrisma.js";
-import { TEST_JWT_SECRET } from "./helpers/auth.js";
 
 const mockPrisma = createMockPrisma();
 
@@ -13,10 +12,6 @@ jest.unstable_mockModule("../src/config/prisma.js", () => ({
 const { default: app } = await import("../src/server.js");
 
 describe("Authentication routes", () => {
-  beforeAll(() => {
-    process.env.JWT_SECRET = TEST_JWT_SECRET;
-  });
-
   beforeEach(() => {
     jest.clearAllMocks();
   });

@@ -42,7 +42,7 @@ export const createService = async (req, res) => {
       service,
     });
   } catch (error) {
-    console.error("Create service error:", error);
+    console.error("Create service error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -62,7 +62,7 @@ export const getServicesByShop = async (req, res) => {
 
     res.json({ services });
   } catch (error) {
-    console.error("Get services error:", error);
+    console.error("Get services error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -92,7 +92,7 @@ export const getMyShopServices = async (req, res) => {
 
     res.json({ services });
   } catch (error) {
-    console.error("Get my services error:", error);
+    console.error("Get my services error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -140,7 +140,7 @@ export const updateService = async (req, res) => {
       service: updatedService,
     });
   } catch (error) {
-    console.error("Update service error:", error);
+    console.error("Update service error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -179,7 +179,8 @@ export const deleteService = async (req, res) => {
       message: "Service deleted successfully",
     });
   } catch (error) {
-    console.error("Delete service error:", error);
+    if (error.code === "P2003") return res.status(409).json({ message: "This service is used by an existing order" });
+    console.error("Delete service error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };

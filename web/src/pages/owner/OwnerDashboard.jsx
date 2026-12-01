@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "../../utils/polling.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import PageHero from "../../components/PageHero.jsx";
@@ -24,9 +25,8 @@ const statusActionMap = {
   PENDING: [
     { label: "Accept", status: "ACCEPTED_BY_LAUNDRY" },
   ],
-  ACCEPTED_BY_LAUNDRY: [{ label: "Start Washing", status: "WASHING" }],
+  PICKED_UP: [{ label: "Received at Shop · Start Washing", status: "WASHING" }],
   WASHING: [{ label: "Ready For Delivery", status: "READY_FOR_DELIVERY" }],
-  READY_FOR_DELIVERY: [{ label: "Mark Delivered", status: "DELIVERED" }],
   DELIVERED: [{ label: "Complete Order", status: "COMPLETED" }],
 };
 
@@ -37,6 +37,7 @@ const kanbanColumns = [
     title: "Accepted By Laundry",
     statuses: ["ACCEPTED_BY_LAUNDRY"],
   },
+  { key: "PICKED_UP", title: "Awaiting Handover", statuses: ["PICKED_UP"] },
   { key: "WASHING", title: "Washing", statuses: ["WASHING"] },
   {
     key: "READY_FOR_DELIVERY",
@@ -152,7 +153,6 @@ function OwnerDashboard() {
       });
       setLastUpdatedAt(new Date().toISOString());
     } catch (fetchError) {
-      console.error(fetchError);
       setError(getApiErrorMessage(fetchError, "Unable to load laundry owner orders right now."));
     } finally {
       if (showLoader) {
@@ -176,7 +176,6 @@ function OwnerDashboard() {
         closeTime: nextShop?.closeTime || "",
       });
     } catch (fetchError) {
-      console.error(fetchError);
       setShopError(getApiErrorMessage(fetchError, "Unable to load your shop profile right now."));
     } finally {
       setShopLoading(false);
@@ -190,7 +189,6 @@ function OwnerDashboard() {
       const response = await apiClient.get("/services/owner/my-services");
       setServices(response.data?.services || []);
     } catch (fetchError) {
-      console.error(fetchError);
       setServicesError(getApiErrorMessage(fetchError, "Unable to load your services right now."));
     } finally {
       setServicesLoading(false);
@@ -221,12 +219,10 @@ function OwnerDashboard() {
   }, []);
 
   useEffect(() => {
-    const intervalId = setInterval(() => {
-      fetchOrders(false);
-    }, 20000);
+    const stopPolling = pollWhileVisible(() => fetchOrders(false));
 
     return () => {
-      clearInterval(intervalId);
+      stopPolling();
     };
   }, []);
 
@@ -237,7 +233,6 @@ function OwnerDashboard() {
       await apiClient.patch(`/orders/${orderId}/status`, { status });
       await fetchOrders();
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to update order status right now."));
     } finally {
       setUpdatingOrderId(null);
@@ -279,7 +274,6 @@ function OwnerDashboard() {
       });
       setShopSuccess("Shop profile updated successfully.");
     } catch (updateError) {
-      console.error(updateError);
       setShopError(getApiErrorMessage(updateError, "Unable to update your shop profile right now."));
     } finally {
       setSavingShop(false);
@@ -315,7 +309,6 @@ function OwnerDashboard() {
       setServiceForm(emptyServiceForm);
       setServiceSuccess("Service created successfully.");
     } catch (createError) {
-      console.error(createError);
       setServicesError(getApiErrorMessage(createError, "Unable to create the service right now."));
     } finally {
       setServiceSubmitting(false);
@@ -362,7 +355,6 @@ function OwnerDashboard() {
       setEditingServiceForm(emptyServiceForm);
       setServiceSuccess("Service updated successfully.");
     } catch (updateError) {
-      console.error(updateError);
       setServicesError(getApiErrorMessage(updateError, "Unable to update the service right now."));
     } finally {
       setUpdatingServiceId(null);
@@ -384,7 +376,6 @@ function OwnerDashboard() {
       }
       setServiceSuccess("Service deleted successfully.");
     } catch (deleteError) {
-      console.error(deleteError);
       setServicesError(getApiErrorMessage(deleteError, "Unable to delete the service right now."));
     } finally {
       setDeletingServiceId(null);
@@ -1072,7 +1063,7 @@ function OwnerDashboard() {
             </div>
           ) : (
             <>
-              <div className="grid gap-6 xl:grid-cols-5">
+              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {kanbanOrders.map((column) => (
                   <section key={column.key} className="panel p-4 md:p-5">
                     <div className="flex items-center justify-between gap-3">

@@ -1,15 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginUser } from "../../api/authApi.js";
-import { saveAuthData } from "../../utils/authStorage.js";
+import { dashboardPaths, saveAuthData } from "../../utils/authStorage.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
-
-const roleRedirects = {
-  ADMIN: "/admin/dashboard",
-  LAUNDRY_OWNER: "/owner/dashboard",
-  CUSTOMER: "/customer/dashboard",
-  DRIVER: "/driver/dashboard",
-};
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -29,17 +22,14 @@ function LoginPage() {
     event.preventDefault();
     setIsSubmitting(true);
     setErrorMessage("");
-    console.log("Login request started");
 
     try {
       const data = await loginUser(formData);
       saveAuthData(data.token, data.user);
-      console.log("Login successful");
-      navigate(roleRedirects[data.user?.role] || "/customer/dashboard", {
+      navigate(dashboardPaths[data.user.role] || "/", {
         replace: true,
       });
     } catch (error) {
-      console.log("Login failed");
       setErrorMessage(getApiErrorMessage(error, "Unable to login. Please try again."));
     } finally {
       setIsSubmitting(false);

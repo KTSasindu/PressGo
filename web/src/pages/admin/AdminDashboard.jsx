@@ -61,7 +61,6 @@ function AdminDashboard() {
           setRecentPayments((paymentsResponse.data?.payments || []).slice(0, 6));
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load admin dashboard data right now."));

@@ -42,7 +42,6 @@ function PaymentManagementPage() {
           setPayments(response.data?.payments || []);
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load payment records right now."));

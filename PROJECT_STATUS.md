@@ -1,0 +1,123 @@
+# PressGo project status
+
+## Audit baseline
+
+Inspected development/v1-release at 3f8366c on 2026-12-02. The working tree was initially clean. README, deployment and May audit notes were compared with the mounted Express routers, middleware, controllers, Zod schemas, migrations and seed, web callers, role pages, package scripts, Docker, CI and Jest tests.
+
+- Existing customer features include registration/login, discovery with search and filters, service browsing, booking, separate dashboard and history, order timeline, notifications and review submission. The order builder already sends an ISO timestamp. Profile management is missing.
+- Owners have a shop editor, service management, revenue summaries and an order board. Drivers have assignments, pickup and delivery actions. Admin has analytics, dispatch, shops, users and payment listing. The four-role lifecycle requires database-backed acceptance and clearer handover responsibilities.
+- Baseline Node 24 web build and Prisma schema validation passed. Six Jest suites with 21 tests passed using local sockets and an unused database address. No lint scripts are configured. The local Docker CLI is absent.
+- Confirmed defects include customer payment request fan-out, non-reactive browser sessions, duplicate drawer destinations, owner shop updates denied, incomplete record-level payment protection, privileged public registration, hardcoded coverage claims, destructive demo seed behavior and CI reliance on local configuration.
+
+## Milestone 1 outcome
+
+Local acceptance passed on Node 24.16.0 and PostgreSQL 18 using a new temporary cluster. The local Docker runtime and a hosted GitHub Actions run remain unverified. The Compose service targets PostgreSQL 17.
+
+| Area | Repair and effect |
+| --- | --- |
+| Booking and history | Kept the existing local-to-ISO conversion and separate customer pages. The scoped order list now includes a nullable payment. Both pages use one list request per refresh. Laundry details consume the services already in the shop response. Order totals use decimal arithmetic. |
+| Authentication | Public registration creates customers. Existing operational accounts still log in. Admin assigns driver and owner roles. JWT verification checks expiry, signing algorithm and current database role. Deleted or role-changed accounts lose access with the previous token. Forms reflect backend password requirements. |
+| Navigation and polling | Shared role destinations, same-tab and cross-tab session updates, and conditional cleanup on an authenticated 401 prevent stale private screens. The drawer no longer links two labels to the same owner or driver page. Page and bell polls run once per minute on visible tabs, skip overlapping scheduled reads and honor rate-limit backoff. Marking the entire feed read is one user-scoped update. |
+| Workflow authority | Owner/admin accepts or rejects the order. Admin dispatches. Only the assigned driver can record collection. The owner records receipt and starts washing after collection, then marks the order ready. The driver records delivery, then the owner completes it. Order-state predicates and database transactions protect history and related updates. The existing admin processing role remains supported. Dispatch can also assign a return driver for older in-process orders. |
+| Ownership and money | Owners can edit their own shop profile. Activation stays with admin. Payment reads and writes are scoped to the customer or owning shop as appropriate. The server verifies amount, atomically records payment, order payment status, notification and paid commission, and guards duplicate or conflicting writes. Revenue aggregates use paid orders. Public reviews return only the selected customer summary from the order. |
+| Data setup | Demo data requires explicit non-production opt-in and a private supplied password. Lookups use fixture identity and a seed marker. The transaction serializes seed runs. Repeated seeding preserves IDs, existing passwords and related records. New fixtures have a consistent seven-stage timeline. Legacy rows retain their original history. |
+| Runtime and tooling | Removed duplicated root test dependencies. Jest bootstraps its own environment. The image uses the backend lockfile, generates Prisma Client and starts the server as a non-root user. Compose supplies local secrets externally and waits for PostgreSQL health. The workflow installs both lockfiles and exercises the web, API, container and migration checks. Vercel has a nested-route rewrite. |
+| Public UI and documentation | Removed unsupported city claims and the unused landing-page address field. Restricted booking controls to customers. Updated setup and deployment instructions, fixed stale API examples and retained the original audits with historical labels. |
+
+### Representative API contracts
+
+Paths below include the Express mount prefix. The production routers expose 43 operations across 39 documented OpenAPI paths.
+
+| Operation | Contract |
+| --- | --- |
+| POST /api/auth/register and /api/auth/login | Registration returns a sanitized user. Login returns a token and sanitized user. |
+| GET /api/laundries/active and /api/laundries/:id | Responses contain shops and shop respectively. Detail includes services. |
+| POST /api/orders | Customer sends shop ID, pickup address, UTC ISO datetime and item service IDs/quantities. The server prices the order. |
+| GET /api/orders/my-orders and /api/orders/:id | The first returns the customer’s orders and nullable payment. Detail returns order with items, history, payment, review and delivery assignment, subject to ownership. |
+| PATCH /api/orders/:id/status | Owner/admin processes an allowed transition. Incompatible current state returns 409. |
+| POST /api/deliveries/assign | Admin sends orderId and driverId, plus optional pickupNote and deliveryNote. Returns assignment. Driver actions use the assignment ID at /api/deliveries/:id/picked-up and /api/deliveries/:id/delivered. |
+| POST /api/payments and PATCH /api/payments/:id/status | Admin or owning shop records a payment or updates its status. Duplicate creation returns 409. A foreign payment is unavailable to the caller. This is payment recordkeeping. |
+| GET /api/notifications/my and PATCH /api/notifications/my/read | The feed returns notifications in descending creation order. Bulk read returns the affected count for the signed-in user. |
+
+### Executed verification
+
+| Check | Execution and result |
+| --- | --- |
+| Baseline | Inspected Git status, recent commits, tracked source and historical docs. Ran the original Jest suite, Prisma validation and Vite build. All 21 original tests passed. |
+| Clean installs | Ran npm ci --offline --no-audit --no-fund in empty temporary backend and web package directories using the installed npm cache. Both succeeded. Copied source into those installs without local .env files for subsequent checks. |
+| Backend | Ran npx prisma validate, npx prisma generate and npm test -- --silent with the locked dependencies. Prisma Client 7.8.0 generated. All 21 Jest tests in six suites passed. Test sockets and the Prisma engine cache required local sandbox approval. |
+| Database | Started a private PostgreSQL cluster with initdb and pg_ctl. Ran prisma migrate deploy on fresh isolated databases. All five migrations applied. Ran NODE_ENV=test node tests/isolated-workflow.mjs with an explicit test URL. Two seeds preserved counts and IDs across 11 tables. The cross-role flow, foreign-resource denials, duplicate pickup, concurrent washing updates and payment creation, fee amount, seven history entries, scoped notifications and stale token checks passed. |
+| Web | Ran npm --prefix web test and npm run web:build. The polling regression passed and Vite built 120 modules. Repeated the build with a clean lockfile install. No lint scripts are configured. |
+| Browser | Ran local headless Chrome with a fresh profile, an isolated Vite production bundle and a real npm start backend. Verified public landing, all four sign-in redirects, customer Dashboard/Orders separation, order history with zero per-order payment calls, service selection, scheduled booking confirmation and cross-tab logout. |
+| Production config | Started the production Node entry point with temporary secrets and allowed HTTPS frontend origin. Checked root liveness, Swagger, a real database read, accepted and denied CORS origins and removal of diagnostic routes in production. |
+| Contracts and infrastructure | Compared mounted router methods/paths to generated Swagger. All 43 matched. Parsed both YAML files, checked Linux dependencies in the web lockfile, checked environment-file ignore rules and ran git diff --check. Docker and hosted Actions execution are pending. |
+
+### Remaining issues
+
+- Milestone 2 should finish profile editing, user-facing payment actions and shop onboarding, clarify cancellation and refund policy, and verify ownership for users with more than one shop. Owner queries currently assume one primary shop. Admin payment management is primarily a list in the web UI. Review moderation and dedicated driver history still need acceptance.
+- Cash/payment records and commissions exist. Online payment settlement, maps and native clients remain future work. Existing databases may contain old demo accounts or historical financial inconsistencies. No backfill or credential rotation was performed.
+- Validate hosted proxy topology, multi-client rate limits, backup and restore, and restricted deployment configuration before release. In-memory rate limits are per process. Production schema migration, hosting and real-account actions require separate approval.
+- The build reports stale Browserslist data. The locked pg stack emitted an overlapping-query deprecation warning during database-backed verification. Check dependency compatibility before a pg major upgrade. No dependency major versions changed.
+- Docker CLI/daemon execution and hosted CI status could not be verified locally. The sandbox initially denied Supertest socket binding and PostgreSQL shared memory. Both checks were subsequently executed with approval. The temporary database cluster was stopped after verification.
+
+### Manual acceptance
+
+1. Follow QUICK_START.md against a **disposable** database. Open the welcome page, register a customer and sign in. Search for a seeded laundry, add a service and schedule a future local pickup. Compare the confirmation and order details with the chosen local time.
+2. Open Dashboard and Orders in separate tabs. In the network panel, each list refresh should make one GET /api/orders/my-orders. Open the bell, mark all read, then log out in the other tab. Both private pages should leave the session.
+3. With separate browser profiles, accept the order as owner, assign a driver as admin, collect as driver, start washing and mark ready as owner, deliver as driver, then complete as owner. Confirm the customer can review the completed order and see its timeline.
+4. In the disposable environment, use Swagger as the owner or admin to record the exact order total. Verify customer payment visibility and admin commission totals. Run the isolated-workflow regression for negative and concurrent cases.
+5. On a Docker-equipped machine, run the documented Compose checks. Verify the active-shop database read and the CI job before release.
+
+### Files changed
+
+Created files
+
+- `AGENTS.md`
+- `PROJECT_STATUS.md`
+- `ROADMAP.md`
+- `backend/tests/isolated-workflow.mjs`
+- `backend/tests/setup.cjs`
+- `web/src/utils/polling.js`
+- `web/src/utils/shopHours.js`
+- `web/tests/polling.test.js`
+- `web/vercel.json`
+
+Modified files grouped by directory
+
+- `.github/workflows` — `backend-ci.yml`
+- `.` — `.gitignore`, `AUDIT_REPORT.md`, `AUDIT_SUMMARY.md`, `DEPLOYMENT.md`, `QUICK_START.md`, `README.md`, `docker-compose.yml`, `package-lock.json`, `package.json`
+- `backend` — `.dockerignore`, `.env.example`, `Dockerfile`, `package.json`
+- `backend/prisma` — `seed.js`
+- `backend/src/config` — `env.js`, `swagger.js`
+- `backend/src/controllers` — `adminController.js`, `authController.js`, `deliveryController.js`, `laundryController.js`, `notificationController.js`, `orderController.js`, `paymentController.js`, `reviewController.js`, `serviceController.js`
+- `backend/src/middlewares` — `authMiddleware.js`, `errorMiddleware.js`
+- `backend/src/routes` — `authRoutes.js`, `deliveryRoutes.js`, `laundryRoutes.js`, `notificationRoutes.js`, `orderRoutes.js`, `paymentRoutes.js`
+- `backend/src` — `server.js`
+- `backend/src/validations` — `authValidation.js`, `deliveryValidation.js`
+- `backend/tests` — `admin.test.js`, `auth.test.js`, `notification.test.js`, `order.test.js`, `payment.test.js`
+- `backend/tests/helpers` — `auth.js`, `mockPrisma.js`
+- `web` — `package.json`
+- `web/src` — `App.jsx`
+- `web/src/api` — `apiClient.js`
+- `web/src/components` — `Navbar.jsx`, `NotificationBell.jsx`
+- `web/src/pages` — `HomePage.jsx`
+- `web/src/pages/admin` — `AdminDashboard.jsx`, `DeliveryManagementPage.jsx`, `PaymentManagementPage.jsx`, `ShopManagementPage.jsx`, `UserManagementPage.jsx`
+- `web/src/pages/auth` — `LoginPage.jsx`, `RegisterPage.jsx`
+- `web/src/pages/customer` — `CustomerDashboard.jsx`, `CustomerOrdersPage.jsx`, `LaundryDetailsPage.jsx`
+- `web/src/pages/driver` — `DriverDashboard.jsx`
+- `web/src/pages/orders` — `OrderDetailsPage.jsx`
+- `web/src/pages/owner` — `OwnerDashboard.jsx`
+- `web/src/routes` — `AppRouter.jsx`
+- `web/src/utils` — `apiError.js`, `authStorage.js`
+
+### Git handoff
+
+The working tree started clean. Run these commands from the repository root to review, stage and commit the listed milestone changes.
+
+```bash
+git diff --check
+git add -u -- .
+git add -- AGENTS.md PROJECT_STATUS.md ROADMAP.md backend/tests/isolated-workflow.mjs backend/tests/setup.cjs web/src/utils/polling.js web/src/utils/shopHours.js web/tests/polling.test.js web/vercel.json
+git diff --cached --stat
+git commit -m "Stabilize PressGo role workflows, seed data and build verification"
+```

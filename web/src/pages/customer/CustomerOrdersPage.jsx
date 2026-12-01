@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "../../utils/polling.js";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import PageHero from "../../components/PageHero.jsx";
@@ -97,35 +98,11 @@ function CustomerOrdersPage() {
 
         setError("");
         const response = await apiClient.get("/orders/my-orders");
-        const baseOrders = response.data?.orders || [];
-
-        const ordersWithPayments = await Promise.all(
-          baseOrders.map(async (order) => {
-            try {
-              const paymentResponse = await apiClient.get(
-                `/payments/order/${order.id}`
-              );
-
-              return {
-                ...order,
-                payment: paymentResponse.data?.payment || null,
-              };
-            } catch (paymentError) {
-              if (paymentError.response?.status === 404) {
-                return {
-                  ...order,
-                  payment: null,
-                };
-              }
-
-              throw paymentError;
-            }
-          })
-        );
+        const nextOrders = response.data.orders;
 
         if (isMounted) {
           setOrders((currentOrders) => {
-            const updates = getUpdatedIds(currentOrders, ordersWithPayments);
+            const updates = getUpdatedIds(currentOrders, nextOrders);
 
             if (Object.keys(updates).length > 0) {
               setRecentlyUpdatedMap((currentMap) => ({
@@ -134,12 +111,11 @@ function CustomerOrdersPage() {
               }));
             }
 
-            return ordersWithPayments;
+            return nextOrders;
           });
           setLastUpdatedAt(new Date().toISOString());
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load your orders right now."));
@@ -153,13 +129,11 @@ function CustomerOrdersPage() {
 
     fetchOrders();
 
-    const intervalId = setInterval(() => {
-      fetchOrders(false);
-    }, 30000);
+    const stopPolling = pollWhileVisible(() => fetchOrders(false));
 
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
+      stopPolling();
     };
   }, []);
 

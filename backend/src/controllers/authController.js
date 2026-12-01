@@ -10,7 +10,7 @@ const sanitizeUser = (user) => {
 
 export const registerUser = async (req, res) => {
   try {
-    const { name, email, phone, password, role } = req.body;
+    const { name, email, phone, password } = req.body;
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -30,7 +30,7 @@ export const registerUser = async (req, res) => {
         email,
         phone,
         password: hashedPassword,
-        role,
+        role: "CUSTOMER",
       },
     });
 
@@ -39,7 +39,8 @@ export const registerUser = async (req, res) => {
       user: sanitizeUser(user),
     });
   } catch (error) {
-    console.error(error);
+    if (error.code === "P2002") return res.status(400).json({ message: "User already exists" });
+    console.error("Authentication error", error.code ?? error.name);
 
     res.status(500).json({
       message: "Internal server error",
@@ -77,7 +78,7 @@ export const loginUser = async (req, res) => {
         id: user.id,
         role: user.role,
       },
-      process.env.JWT_SECRET || config.jwtSecret,
+      config.jwtSecret,
       {
         expiresIn: "7d",
       }
@@ -89,7 +90,7 @@ export const loginUser = async (req, res) => {
       user: sanitizeUser(user),
     });
   } catch (error) {
-    console.error(error);
+    console.error("Authentication error", error.code ?? error.name);
 
     res.status(500).json({
       message: "Internal server error",

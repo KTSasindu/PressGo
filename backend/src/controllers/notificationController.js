@@ -34,7 +34,7 @@ export const createNotification = async (req, res) => {
       notification,
     });
   } catch (error) {
-    console.error("Create notification error:", error);
+    console.error("Create notification error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -52,7 +52,7 @@ export const getMyNotifications = async (req, res) => {
 
     res.json({ notifications });
   } catch (error) {
-    console.error("Get notifications error:", error);
+    console.error("Get notifications error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -89,7 +89,7 @@ export const markNotificationAsRead = async (req, res) => {
       notification: updatedNotification,
     });
   } catch (error) {
-    console.error("Mark notification error:", error);
+    console.error("Mark notification error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -114,7 +114,15 @@ export const getAllNotifications = async (req, res) => {
 
     res.json({ notifications });
   } catch (error) {
-    console.error("Get all notifications error:", error);
+    console.error("Get all notifications error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
+};
+
+export const markMyNotificationsRead = async (req, res) => {
+  const { count } = await prisma.notification.updateMany({
+    where: { userId: req.user.id, isRead: false },
+    data: { isRead: true },
+  });
+  res.json({ count });
 };

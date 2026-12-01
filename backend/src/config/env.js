@@ -18,4 +18,15 @@ const config = {
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
 };
 
+if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {
+  throw new Error("PORT must be a valid TCP port");
+}
+if (config.nodeEnv === "production") {
+  if (config.jwtSecret.length < 32) throw new Error("JWT_SECRET must contain at least 32 characters in production");
+  const origin = new URL(getRequiredEnv("FRONTEND_URL"));
+  if (origin.protocol !== "https:" || origin.origin !== config.frontendUrl) {
+    throw new Error("FRONTEND_URL must be an HTTPS origin in production");
+  }
+}
+
 export default config;

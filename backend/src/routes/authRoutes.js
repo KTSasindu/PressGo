@@ -42,10 +42,10 @@ const router = express.Router();
  *                 example: "0771234567"
  *               password:
  *                 type: string
- *                 example: "123456"
+ *                 format: password
  *               role:
  *                 type: string
- *                 enum: [CUSTOMER, LAUNDRY_OWNER, ADMIN, DRIVER]
+ *                 enum: [CUSTOMER]
  *                 example: CUSTOMER
  *     responses:
  *       201:
@@ -80,7 +80,7 @@ router.post("/register", validate(registerSchema), registerUser);
  *                 example: kithsiri@pressgo.com
  *               password:
  *                 type: string
- *                 example: "123456"
+ *                 format: password
  *     responses:
  *       200:
  *         description: Login successful

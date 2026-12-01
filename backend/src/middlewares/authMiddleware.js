@@ -1,7 +1,9 @@
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
+import prisma from "../config/prisma.js";
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
+  let decoded;
   try {
     const authHeader = req.headers.authorization;
 
@@ -19,11 +21,11 @@ const authMiddleware = (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || config.jwtSecret);
-
-    req.user = decoded;
-
-    next();
+    decoded = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    if (!Number.isSafeInteger(decoded.id) || !Number.isFinite(decoded.exp) ||
+        !["ADMIN", "LAUNDRY_OWNER", "CUSTOMER", "DRIVER"].includes(decoded.role)) {
+      return res.status(401).json({ message: "Authentication token is invalid" });
+    }
   } catch (error) {
     if (error.name === "TokenExpiredError") {
       return res.status(401).json({
@@ -35,6 +37,13 @@ const authMiddleware = (req, res, next) => {
       message: "Authentication token is invalid",
     });
   }
+  const user = await prisma.user.findFirst({
+    where: { id: decoded.id, role: decoded.role },
+    select: { id: true, role: true },
+  });
+  if (!user) return res.status(401).json({ message: "Please sign in again" });
+  req.user = user;
+  next();
 };
 
 export default authMiddleware;

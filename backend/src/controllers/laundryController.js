@@ -36,7 +36,7 @@ export const createLaundryShop = async (req, res) => {
       shop,
     });
   } catch (error) {
-    console.error("Create laundry error:", error);
+    console.error("Create laundry error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -62,7 +62,7 @@ export const getAllLaundryShops = async (req, res) => {
 
     res.json({ shops });
   } catch (error) {
-    console.error("Get shops error:", error);
+    console.error("Get shops error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -83,7 +83,7 @@ export const getActiveLaundryShops = async (req, res) => {
 
     res.json({ shops });
   } catch (error) {
-    console.error("Get active shops error:", error);
+    console.error("Get active shops error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -115,7 +115,7 @@ export const getLaundryShopById = async (req, res) => {
 
     res.json({ shop });
   } catch (error) {
-    console.error("Get shop error:", error);
+    console.error("Get shop error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -140,7 +140,7 @@ export const getMyLaundryShop = async (req, res) => {
 
     res.json({ shop });
   } catch (error) {
-    console.error("Get my shop error:", error);
+    console.error("Get my shop error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -160,6 +160,10 @@ export const updateLaundryShop = async (req, res) => {
       });
     }
 
+    if (req.user.role === "LAUNDRY_OWNER" && (shop.ownerId !== req.user.id || status !== undefined)) {
+      return res.status(403).json({ message: "Owners may edit profile fields of their own shop only" });
+    }
+
     const updatedShop = await prisma.laundryShop.update({
       where: { id: Number(id) },
       data: {
@@ -177,7 +181,7 @@ export const updateLaundryShop = async (req, res) => {
       shop: updatedShop,
     });
   } catch (error) {
-    console.error("Update shop error:", error);
+    console.error("Update shop error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -207,7 +211,7 @@ export const deleteLaundryShop = async (req, res) => {
       message: "Laundry shop deactivated successfully",
     });
   } catch (error) {
-    console.error("Delete shop error:", error);
+    console.error("Delete shop error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };

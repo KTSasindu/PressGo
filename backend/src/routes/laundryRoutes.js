@@ -188,7 +188,7 @@ router.post(
  * /api/laundries/{id}:
  *   patch:
  *     summary: Update a laundry shop
- *     description: Admin-only endpoint for updating laundry shop information.
+ *     description: Admins can update all fields. Owners can edit profile fields for their own shop.
  *     tags:
  *       - Laundries
  *     security:
@@ -245,7 +245,7 @@ router.post(
 router.patch(
   "/:id",
   authMiddleware,
-  allowRoles("ADMIN"),
+  allowRoles("ADMIN", "LAUNDRY_OWNER"),
   validate(updateLaundrySchema),
   updateLaundryShop
 );

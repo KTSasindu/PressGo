@@ -1,33 +1,42 @@
-name: PressGo Backend CI
+name: PressGo CI
 
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
 
 jobs:
-  backend-tests:
-    name: Backend Test Suite
+  verify:
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: backend
-
     steps:
-      # Checkout the repository so the workflow can access the backend code.
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      # Install the requested Node.js runtime for the backend project.
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-
-      # Install backend dependencies from backend/package.json.
-      - name: Install dependencies
-        run: npm install
-
-      # Run the existing Jest + Supertest test suite.
-      - name: Run backend tests
-        run: npm test
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            web/package-lock.json
+      - name: Validate Prisma and run backend tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://localhost:1/pressgo_test
+        run: |
+          npm ci
+          npx --no-install prisma validate
+          npx --no-install prisma generate
+          npm test
+      - name: Test and build web
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Verify containers and migrations on an isolated runner
+        run: |
+          export POSTGRES_DB=pressgo_test
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          docker compose config --quiet
+          docker compose up -d --build
+          docker compose exec -T backend ./node_modules/.bin/prisma migrate deploy
+          curl --fail --retry 10 --retry-connrefused http://localhost:5050/
+          curl --fail http://localhost:5050/api/laundries/active
+          docker compose exec -T -e NODE_ENV=test backend sh -c 'PRESSGO_TEST_DATABASE_URL="$DATABASE_URL" node tests/isolated-workflow.mjs'

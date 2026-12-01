@@ -2,6 +2,7 @@ import express from "express";
 import {
   createNotification,
   getMyNotifications,
+  markMyNotificationsRead,
   markNotificationAsRead,
   getAllNotifications,
 } from "../controllers/notificationController.js";
@@ -95,6 +96,19 @@ router.get(
   authMiddleware,
   getMyNotifications
 );
+
+/**
+ * @swagger
+ * /api/notifications/my/read:
+ *   patch:
+ *     summary: Mark all notifications of the signed-in user as read
+ *     tags: [Notifications]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         description: Number of unread notifications updated
+ */
+router.patch("/my/read", authMiddleware, markMyNotificationsRead);
 
 /**
  * @swagger

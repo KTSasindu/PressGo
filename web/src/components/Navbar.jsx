@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   clearAuthData,
+  dashboardPaths,
   getUser,
   isAuthenticated,
 } from "../utils/authStorage.js";
@@ -16,19 +17,8 @@ function Navbar() {
   const displayName = user?.name || "Account";
   const displayEmail = user?.email || "Signed-in session";
   const displayRole = user?.role || "USER";
-  const dashboardPath =
-    {
-      ADMIN: "/admin/dashboard",
-      LAUNDRY_OWNER: "/owner/dashboard",
-      CUSTOMER: "/customer/dashboard",
-      DRIVER: "/driver/dashboard",
-    }[user?.role] || "/login";
-  const ordersPath =
-    {
-      LAUNDRY_OWNER: "/owner/dashboard",
-      CUSTOMER: "/customer/orders",
-      DRIVER: "/driver/dashboard",
-    }[user?.role] || null;
+  const dashboardPath = dashboardPaths[user?.role];
+  const ordersPath = user?.role === "CUSTOMER" ? "/customer/orders" : null;
   const navItems = authenticated
     ? [
         { label: "Dashboard", to: dashboardPath },
@@ -55,11 +45,11 @@ function Navbar() {
 
   const handleDrawerClose = () => {
     setIsMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   useEffect(() => {
     setIsMenuOpen(false);
+    window.scrollTo(0, 0);
   }, [location.pathname]);
 
   useEffect(() => {

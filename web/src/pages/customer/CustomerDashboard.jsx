@@ -55,37 +55,12 @@ function CustomerDashboard() {
         setLoading(true);
         setError("");
         const response = await apiClient.get("/orders/my-orders");
-        const baseOrders = response.data?.orders || [];
-
-        const ordersWithPayments = await Promise.all(
-          baseOrders.map(async (order) => {
-            try {
-              const paymentResponse = await apiClient.get(
-                `/payments/order/${order.id}`
-              );
-
-              return {
-                ...order,
-                payment: paymentResponse.data?.payment || null,
-              };
-            } catch (paymentError) {
-              if (paymentError.response?.status === 404) {
-                return {
-                  ...order,
-                  payment: null,
-                };
-              }
-
-              throw paymentError;
-            }
-          })
-        );
+        const nextOrders = response.data.orders;
 
         if (isMounted) {
-          setOrders(ordersWithPayments);
+          setOrders(nextOrders);
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load your orders right now."));

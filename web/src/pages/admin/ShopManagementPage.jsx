@@ -41,7 +41,6 @@ function ShopManagementPage() {
       const response = await apiClient.get("/laundries/admin/all");
       setShops(response.data?.shops || []);
     } catch (fetchError) {
-      console.error(fetchError);
       setError(getApiErrorMessage(fetchError, "Unable to load laundry shops right now."));
     } finally {
       setLoading(false);
@@ -117,7 +116,6 @@ function ShopManagementPage() {
       setEditForm(emptyEditForm);
       setSuccessMessage("Shop updated successfully.");
     } catch (updateError) {
-      console.error(updateError);
       setError(getApiErrorMessage(updateError, "Unable to update this shop right now."));
     } finally {
       setUpdatingShopId(null);
@@ -153,7 +151,6 @@ function ShopManagementPage() {
         response.data?.message || "Shop deactivated successfully."
       );
     } catch (deleteError) {
-      console.error(deleteError);
       setError(getApiErrorMessage(deleteError, "Unable to delete this shop right now."));
     } finally {
       setDeletingShopId(null);

@@ -74,7 +74,6 @@ function DeliveryManagementPage() {
       setDrivers(nextUsers.filter((user) => user?.role === "DRIVER"));
       setOrders(nextOrders);
     } catch (fetchError) {
-      console.error(fetchError);
       setError(getApiErrorMessage(fetchError, "Unable to load delivery dispatch records right now."));
     } finally {
       setLoading(false);
@@ -100,7 +99,7 @@ function DeliveryManagementPage() {
       orders.filter(
         (order) =>
           !assignedOrderIds.has(order?.id) &&
-          !["COMPLETED", "CANCELLED", "REJECTED"].includes(order?.status)
+          ["ACCEPTED_BY_LAUNDRY", "PICKED_UP", "WASHING", "READY_FOR_DELIVERY"].includes(order?.status)
       ),
     [assignedOrderIds, orders]
   );
@@ -181,7 +180,6 @@ function DeliveryManagementPage() {
       setSuccessMessage("Driver assigned successfully.");
       await fetchDispatchData();
     } catch (submitError) {
-      console.error(submitError);
       setError(getApiErrorMessage(submitError, "Unable to assign a driver right now."));
     } finally {
       setSubmitting(false);

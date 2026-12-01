@@ -1,7 +1,8 @@
+import { getMinutesFromTime, isShopOpenNow } from "../utils/shopHours.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/apiClient.js";
-import { getUser, isAuthenticated } from "../utils/authStorage.js";
+import { dashboardPaths, getUser, isAuthenticated } from "../utils/authStorage.js";
 
 const howItWorks = [
   {
@@ -26,50 +27,12 @@ const howItWorks = [
   },
 ];
 
-const cities = ["Kandy", "Colombo", "Galle", "Kurunegala", "Matara", "Jaffna"];
-
-const dashboardPaths = {
-  ADMIN: "/admin/dashboard",
-  LAUNDRY_OWNER: "/owner/dashboard",
-  CUSTOMER: "/customer/dashboard",
-  DRIVER: "/driver/dashboard",
-};
-
-const getMinutesFromTime = (value) => {
-  if (!value || !value.includes(":")) {
-    return null;
-  }
-
-  const [hours, minutes] = value.split(":").map(Number);
-
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
-    return null;
-  }
-
-  return hours * 60 + minutes;
-};
-
-const isShopOpenNow = (shop) => {
-  const openMinutes = getMinutesFromTime(shop?.openTime);
-  const closeMinutes = getMinutesFromTime(shop?.closeTime);
-
-  if (openMinutes === null || closeMinutes === null) {
-    return false;
-  }
-
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-  return currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
-};
-
 function HomePage() {
   const authenticated = isAuthenticated();
   const user = getUser();
   const [laundries, setLaundries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [pickupAddress, setPickupAddress] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [openNowOnly, setOpenNowOnly] = useState(false);
   const [sortOption, setSortOption] = useState("Recommended");
@@ -87,7 +50,6 @@ function HomePage() {
           setLaundries(response.data?.shops || []);
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError("Unable to load laundry shops right now.");
@@ -99,12 +61,12 @@ function HomePage() {
       }
     };
 
-    fetchLaundries();
+    if (authenticated) fetchLaundries();
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [authenticated]);
 
   const filteredLaundries = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -210,13 +172,6 @@ function HomePage() {
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row">
-                <input
-                  value={pickupAddress}
-                  onChange={(event) => setPickupAddress(event.target.value)}
-                  placeholder="Enter pickup address"
-                  className="field flex-1"
-                  aria-label="Pickup address"
-                />
                 <Link to="/login" className="btn-primary w-full sm:w-auto whitespace-nowrap">
                   Find Laundry
                 </Link>
@@ -268,70 +223,11 @@ function HomePage() {
           ))}
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-2">
-          <article className="panel p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-aqua">
-              Partner with PressGo
-            </p>
-            <h2 className="mt-3 text-3xl font-semibold text-white">
-              Grow your laundry business
-            </h2>
-            <p className="mt-4 text-sm leading-7 text-slate-300">
-              Reach more customers, manage orders efficiently, and scale your
-              shop operations with PressGo.
-            </p>
-            <Link to="/register" className="btn-secondary mt-6 w-full sm:w-auto">
-              Register as Laundry Owner
-            </Link>
-          </article>
-
-          <article className="panel p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-lime">
-              Delivery Opportunities
-            </p>
-            <h2 className="mt-3 text-3xl font-semibold text-white">
-              Deliver with PressGo
-            </h2>
-            <p className="mt-4 text-sm leading-7 text-slate-300">
-              Take delivery assignments, track pickup steps, and support a
-              reliable laundry network across the city.
-            </p>
-            <Link to="/register" className="btn-secondary mt-6 w-full sm:w-auto">
-              Register as Driver
-            </Link>
-          </article>
-        </section>
-
-        <section className="panel p-6 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-coral">
-            Popular Cities
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold text-white">
-            Where PressGo is growing
-          </h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cities.map((city) => (
-              <div
-                key={city}
-                className="rounded-3xl border border-white/10 bg-slate-950/20 px-5 py-4 text-base font-medium text-white"
-              >
-                {city}
-              </div>
-            ))}
-          </div>
-        </section>
-
         <footer className="panel p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-slate-400">
               PressGo helps customers, laundries, and drivers stay in sync.
             </p>
-            <div className="flex flex-wrap gap-4 text-sm text-slate-300">
-              <span>About</span>
-              <span>Help</span>
-              <span>Privacy</span>
-              <span>Terms</span>
-            </div>
           </div>
         </footer>
       </div>
@@ -515,7 +411,7 @@ function HomePage() {
                       : "border-slate-400/30 bg-slate-500/10 text-slate-200"
                   }`}
                 >
-                  {isShopOpenNow(laundry) ? "Open now" : "Closed now"}
+                  {isShopOpenNow(laundry) == null ? "Hours unavailable" : isShopOpenNow(laundry) ? "Open now" : "Closed now"}
                 </span>
               </div>
 

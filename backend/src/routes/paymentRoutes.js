@@ -28,7 +28,7 @@ const router = express.Router();
  * /api/payments:
  *   post:
  *     summary: Create payment for an order
- *     description: Creates a payment record for an existing order. This route is available for admins and laundry owners.
+ *     description: Admins or the order’s shop owner may record a payment matching the stored order total. A paid record creates its commission in the same transaction.
  *     tags:
  *       - Payments
  *     security:
@@ -69,7 +69,9 @@ const router = express.Router();
  *       201:
  *         description: Payment recorded successfully
  *       400:
- *         description: Validation failed, order not found, or payment already exists
+ *         description: Validation failed or amount differs from order total
+ *       409:
+ *         description: Payment already exists
  *       401:
  *         description: Unauthorized
  *       403:
@@ -173,7 +175,7 @@ router.get(
  * /api/payments/order/{orderId}:
  *   get:
  *     summary: Get payment by order ID
- *     description: Retrieves payment information linked to a specific order.
+ *     description: Returns payment details to the order customer, shop owner or admin.
  *     tags:
  *       - Payments
  *     security:

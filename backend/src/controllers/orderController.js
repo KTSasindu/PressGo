@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma.js";
 
 export const createOrder = async (req, res) => {
@@ -20,7 +21,7 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    let totalAmount = 0;
+    let totalAmount = new Prisma.Decimal(0);
     const orderItemsData = [];
 
     for (const item of items) {
@@ -35,8 +36,8 @@ export const createOrder = async (req, res) => {
       }
 
       const quantity = Number(item.quantity);
-      const price = Number(service.price);
-      totalAmount += price * quantity;
+      const price = service.price;
+      totalAmount = totalAmount.plus(new Prisma.Decimal(service.price).times(quantity));
 
       orderItemsData.push({
         serviceId: service.id,
@@ -52,15 +53,9 @@ export const createOrder = async (req, res) => {
         pickupAddress,
         pickupDate: new Date(pickupDate),
         totalAmount,
-        items: {
-            create: orderItemsData,
-        },
+        items: { create: orderItemsData },
         statusHistory: {
-            create: {
-                status: "PENDING",
-                note: "Order created by customer",
-                changedBy: req.user.id,
-        },
+          create: { status: "PENDING", note: "Order created by customer", changedBy: req.user.id },
         },
       },
       include: {
@@ -79,7 +74,7 @@ export const createOrder = async (req, res) => {
       order,
     });
   } catch (error) {
-    console.error("Create order error:", error);
+    console.error("Create order error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -91,6 +86,7 @@ export const getMyOrders = async (req, res) => {
         customerId: req.user.id,
       },
       include: {
+        payment: true,
         laundryShop: true,
         items: {
           include: {
@@ -105,7 +101,7 @@ export const getMyOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    console.error("Get my orders error:", error);
+    console.error("Get my orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -150,7 +146,7 @@ export const getLaundryOwnerOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    console.error("Get owner orders error:", error);
+    console.error("Get owner orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -181,7 +177,7 @@ export const getAllOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    console.error("Get all orders error:", error);
+    console.error("Get all orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -255,7 +251,7 @@ export const getOrderById = async (req, res) => {
 
     res.json({ order });
   } catch (error) {
-    console.error("Get order error:", error);
+    console.error("Get order error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -264,24 +260,6 @@ export const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, note } = req.body;
-
-    const allowedStatuses = [
-      "PENDING",
-      "ACCEPTED_BY_LAUNDRY",
-      "PICKED_UP",
-      "WASHING",
-      "READY_FOR_DELIVERY",
-      "DELIVERED",
-      "COMPLETED",
-      "CANCELLED",
-      "REJECTED",
-    ];
-
-    if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({
-        message: "Invalid order status",
-      });
-    }
 
     const order = await prisma.order.findUnique({
       where: { id: Number(id) },
@@ -305,48 +283,34 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    const updatedOrder = await prisma.order.update({
-        where: { id: Number(id) },
-        data: {
-            status,
-            statusHistory: {
-                create: {
-                    status,
-                    note,
-                    changedBy: req.user.id,
-                },
-            },
-        },
+    const nextStatuses = {
+      PENDING: ["ACCEPTED_BY_LAUNDRY", "REJECTED", "CANCELLED"],
+      ACCEPTED_BY_LAUNDRY: ["CANCELLED"],
+      PICKED_UP: ["WASHING"],
+      WASHING: ["READY_FOR_DELIVERY"],
+      DELIVERED: ["COMPLETED"],
+    };
+    if (!nextStatuses[order.status]?.includes(status)) {
+      return res.status(409).json({ message: "Invalid transition from the current order status" });
+    }
+
+    const [updatedOrder] = await prisma.$transaction([
+      prisma.order.update({
+        where: { id: order.id, status: order.status },
+        data: { status, statusHistory: { create: { status, note, changedBy: req.user.id } } },
         include: {
-            items: {
-                include: {
-                    service: true,
-                },
-            },
-            laundryShop: true,
-            statusHistory: {
-                orderBy: {
-                    createdAt: "desc",
-                },
-            },
+          items: { include: { service: true } }, laundryShop: true,
+          statusHistory: { orderBy: { createdAt: "desc" } },
         },
-    });
-
-    await prisma.notification.create({
-        data: {
-            userId: updatedOrder.customerId,
-            title: "Order Status Updated",
-            message: `Your order #${updatedOrder.id} status changed to ${updatedOrder.status}.`,
-            type: "ORDER_STATUS",
-        },
-    });
-
-    res.json({
-      message: "Order status updated successfully",
-      order: updatedOrder,
-    });
+      }),
+      prisma.notification.create({ data: {
+        userId: order.customerId, title: "Order Status Updated",
+        message: `Your order #${order.id} status changed to ${status}.`, type: "ORDER_STATUS",
+      } }),
+    ]);
+    res.json({ message: "Order status updated successfully", order: updatedOrder });
   } catch (error) {
-    console.error("Update order status error:", error);
-    res.status(500).json({ message: "Server error" });
+    if (error.code === "P2025") return res.status(409).json({ message: "Order status has changed" });
+    throw error;
   }
 };

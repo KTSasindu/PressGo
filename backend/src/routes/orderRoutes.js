@@ -89,6 +89,7 @@ router.post(
  * /api/orders/my-orders:
  *   get:
  *     summary: Get logged-in customer orders
+ *     description: Each order includes its payment record or null.
  *     tags:
  *       - Orders
  *     security:
@@ -187,7 +188,7 @@ router.get(
  * /api/orders/{id}/status:
  *   patch:
  *     summary: Update order status
- *     description: Allows a laundry owner or admin to update the status of an order and optionally add a status note.
+ *     description: Owners and admins can accept, reject or cancel pending orders, cancel accepted orders, start washing after pickup, mark washing ready and complete delivered orders. Driver actions use delivery-assignment routes.
  *     tags:
  *       - Orders
  *     security:

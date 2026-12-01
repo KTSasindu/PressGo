@@ -1,38 +1,13 @@
+import { isShopOpenNow } from "../../utils/shopHours.js";
 import { useEffect, useMemo, useState } from "react";
+import { getUser } from "../../utils/authStorage.js";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 
-const getMinutesFromTime = (value) => {
-  if (!value || !value.includes(":")) {
-    return null;
-  }
-
-  const [hours, minutes] = value.split(":").map(Number);
-
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
-    return null;
-  }
-
-  return hours * 60 + minutes;
-};
-
-const isShopOpenNow = (shop) => {
-  const openMinutes = getMinutesFromTime(shop?.openTime);
-  const closeMinutes = getMinutesFromTime(shop?.closeTime);
-
-  if (openMinutes === null || closeMinutes === null) {
-    return false;
-  }
-
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-  return currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
-};
-
 function LaundryDetailsPage() {
   const { id } = useParams();
+  const canBook = getUser()?.role === "CUSTOMER";
   const [laundry, setLaundry] = useState(null);
   const [services, setServices] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
@@ -175,17 +150,12 @@ function LaundryDetailsPage() {
         setLoading(true);
         setError("");
 
-        const [laundryResponse, servicesResponse] = await Promise.all([
-          apiClient.get(`/laundries/${id}`),
-          apiClient.get(`/services/shop/${id}`),
-        ]);
-
+        const laundryResponse = await apiClient.get(`/laundries/${id}`);
         if (isMounted) {
           setLaundry(laundryResponse.data?.shop || null);
-          setServices(servicesResponse.data?.services || []);
+          setServices(laundryResponse.data?.shop?.services || []);
         }
       } catch (fetchError) {
-        console.error(fetchError);
 
         if (isMounted) {
           setError(getApiErrorMessage(fetchError, "Unable to load laundry details right now."));
@@ -287,7 +257,7 @@ function LaundryDetailsPage() {
                   : "border-slate-400/30 bg-slate-500/10 text-slate-200"
               }`}
             >
-              {isShopOpenNow(laundry) ? "Open now" : "Closed now"}
+              {isShopOpenNow(laundry) == null ? "Hours unavailable" : isShopOpenNow(laundry) ? "Open now" : "Closed now"}
             </span>
           </div>
         </div>
@@ -417,7 +387,7 @@ function LaundryDetailsPage() {
                       </div>
                     </dl>
 
-            <div className="mt-6">
+            {canBook && <div className="mt-6">
               <button
                 type="button"
                 className="btn-secondary w-full sm:w-auto"
@@ -426,7 +396,7 @@ function LaundryDetailsPage() {
               >
                 Add to Order
               </button>
-            </div>
+            </div>}
                   </article>
                 ))}
               </div>
@@ -434,7 +404,7 @@ function LaundryDetailsPage() {
           </section>
         </div>
 
-        <section className="xl:sticky xl:top-24">
+        {canBook && <section className="xl:sticky xl:top-24">
           <form className="panel p-6" onSubmit={handlePlaceOrder}>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-lime">
               Order Builder
@@ -594,7 +564,7 @@ function LaundryDetailsPage() {
               {submitting ? "Placing Order..." : "Place Order"}
             </button>
           </form>
-        </section>
+        </section>}
       </div>
     </div>
   );
