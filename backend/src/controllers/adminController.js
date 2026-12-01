@@ -36,6 +36,7 @@ export const getDashboardStats = async (req, res) => {
       prisma.payment.count(),
       prisma.payment.count({ where: { status: "PAID" } }),
       prisma.review.findMany({
+        where: { isHidden: false },
         select: { rating: true },
       }),
     ]);

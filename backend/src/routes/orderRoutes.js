@@ -54,6 +54,7 @@ const router = express.Router();
  *                 type: string
  *                 example: "No 25, Peradeniya Road, Kandy"
  *               pickupDate:
+ *                 description: Future pickup time in UTC
  *                 type: string
  *                 format: date-time
  *               items:
@@ -117,6 +118,11 @@ router.get(
  *       - Orders
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: shopId
+ *         schema: { type: integer, minimum: 1 }
+ *         description: Owned shop ID. Defaults to the first owned shop.
  *     responses:
  *       200:
  *         description: Orders fetched successfully
@@ -188,7 +194,7 @@ router.get(
  * /api/orders/{id}/status:
  *   patch:
  *     summary: Update order status
- *     description: Owners and admins can accept, reject or cancel pending orders, cancel accepted orders, start washing after pickup, mark washing ready and complete delivered orders. Driver actions use delivery-assignment routes.
+ *     description: Customers may cancel their own pending or accepted order. Owners and admins can accept, reject or cancel pending orders, cancel accepted orders, start washing after pickup, mark washing ready and complete delivered orders. Driver actions use delivery-assignment routes.
  *     tags:
  *       - Orders
  *     security:
@@ -240,7 +246,7 @@ router.get(
 router.patch(
   "/:id/status",
   authMiddleware,
-  allowRoles("LAUNDRY_OWNER", "ADMIN"),
+  allowRoles("CUSTOMER", "LAUNDRY_OWNER", "ADMIN"),
   validate(updateOrderStatusSchema),
   updateOrderStatus
 );

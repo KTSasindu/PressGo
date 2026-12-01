@@ -51,6 +51,14 @@ try {
   await api.post("/api/auth/register").send({ ...account, role: "ADMIN" }).expect(400);
   await api.post("/api/auth/register").send(account).expect(201);
   const customer = await login(account.email);
+  const profile = { name: "Updated Customer", phone: "+94 77 1234567" };
+  await api.get("/api/auth/me").expect(401);
+  await api.patch("/api/auth/me").set(auth(customer.token)).send({ ...profile, role: "ADMIN" }).expect(400);
+  const saved = await api.patch("/api/auth/me").set(auth(customer.token)).send(profile).expect(200);
+  assert.equal(saved.body.user.password, undefined);
+  const current = await api.get("/api/auth/me").set(auth(customer.token)).expect(200);
+  assert.equal(current.body.user.name, profile.name);
+  assert.equal(current.body.user.phone, profile.phone);
   const { body: { shops: [shop] } } = await api.get("/api/laundries/active").expect(200);
   await api.patch(`/api/laundries/${shop.id}`).set(auth(owner.token)).send({ phone: "0712345678" }).expect(200);
   await api.patch(`/api/laundries/${shop.id}`).set(auth(owner.token)).send({ status: "INACTIVE" }).expect(403);
@@ -64,6 +72,21 @@ try {
   const otherDriver = await createOperator("DRIVER", "other-driver@example.test");
   await api.patch(`/api/laundries/${shop.id}`).set(auth(otherOwner.token)).send({ name: "Other shop" }).expect(403);
   const pickupDate = new Date(Date.now() + 86400000).toISOString();
+  const shopForm = { ownerId: owner.id, name: "Second Test Shop", address: "Test address", phone: "0705555555" };
+  await api.post("/api/laundries").set(auth(owner.token)).send(shopForm).expect(403);
+  const { body: { shop: second } } = await api.post("/api/laundries").set(auth(admin.token)).send(shopForm).expect(201);
+  const owned = await api.get("/api/laundries/owner/shops").set(auth(owner.token)).expect(200);
+  assert.deepEqual(owned.body.shops.map(row => row.id), [shop.id, second.id]);
+  const { body: { service } } = await api.post("/api/services").set(auth(owner.token)).send({
+    laundryShopId: second.id, name: "Fold", price: 100, unitType: "ITEM",
+  }).expect(201);
+  for (const endpoint of ["/laundries/owner/my-shop", "/services/owner/my-services", "/orders/owner/orders"]) {
+    await api.get("/api" + endpoint).query({ shopId: second.id }).set(auth(otherOwner.token)).expect(404);
+  }
+  const catalog = await api.get("/api/services/owner/my-services").query({ shopId: second.id }).set(auth(owner.token)).expect(200);
+  assert.deepEqual(catalog.body.services.map(row => row.id), [service.id]);
+  const booking = { laundryShopId: second.id, pickupAddress: "Second shop pickup", pickupDate, items: [{ serviceId: service.id, quantity: 1 }] };
+  await api.post("/api/orders").set(auth(customer.token)).send({ ...booking, pickupDate: new Date(0).toISOString() }).expect(400);
   const { body: { order } } = await api.post("/api/orders").set(auth(customer.token)).send({
     laundryShopId: shop.id, pickupAddress: "Test pickup address", pickupDate,
     items: [{ serviceId: shop.services[0].id, quantity: 2 }],
@@ -82,20 +105,30 @@ try {
   await api.patch(`/api/deliveries/${assignment.id}/picked-up`).set(auth(otherDriver.token)).send({}).expect(403);
   await delivery("delivered").expect(409);
   await delivery("picked-up").expect(200);
+  await api.patch(orderPath + "/status").set(auth(customer.token)).send({ status: "CANCELLED" }).expect(409);
   await delivery("picked-up").expect(409);
   const washing = await Promise.all([transition("WASHING"), transition("WASHING")]);
   assert.deepEqual(washing.map(result => result.status).sort(), [200, 409]);
   await transition("READY_FOR_DELIVERY").expect(200);
   await delivery("delivered").expect(200);
   await transition("COMPLETED").expect(200);
-  await api.post("/api/reviews").set(auth(customer.token)).send({ orderId: order.id, rating: 4 }).expect(201);
+  const reviewBody = { orderId: order.id, rating: 4 };
+  const { body: { review } } = await api.post("/api/reviews").set(auth(customer.token)).send(reviewBody).expect(201);
+  const visibility = (token, isHidden) => api.patch(`/api/reviews/${review.id}/visibility`).set(auth(token)).send({ isHidden });
+  await visibility(owner.token, true).expect(403);
+  await visibility(admin.token, true).expect(200);
+  const publicReviews = () => api.get(`/api/reviews/shop/${shop.id}`).expect(200);
+  assert.ok(!(await publicReviews()).body.reviews.some(row => row.id === review.id));
+  await api.post("/api/reviews").set(auth(customer.token)).send(reviewBody).expect(400);
+  await visibility(admin.token, false).expect(200);
+  assert.ok((await publicReviews()).body.reviews.some(row => row.id === review.id));
 
   const pay = amount => api.post("/api/payments").set(auth(owner.token)).send({
     orderId: order.id, method: "CASH", amount, status: "PAID",
   });
   const amount = Number(shop.services[0].price) * 2;
   await pay(amount + 1).expect(400);
-  const payments = await Promise.all([pay(amount), pay(amount)]);
+  const payments = await Promise.all([pay(String(amount)), pay(amount)]);
   assert.deepEqual(payments.map(result => result.status).sort(), [201, 409]);
   const payment = payments.find(result => result.status === 201).body.payment;
   await api.patch(`/api/payments/${payment.id}/status`).set(auth(otherOwner.token)).send({ status: "REFUNDED" }).expect(404);
@@ -111,6 +144,62 @@ try {
   const { body: { count } } = await api.patch("/api/notifications/my/read").set(auth(customer.token)).expect(200);
   assert.ok(count > 0);
   assert.ok(await prisma.notification.count({ where: { userId: driver.id, isRead: false } }));
+  const stats = async () => (await api.get("/api/admin/dashboard-stats").set(auth(admin.token)).expect(200)).body.stats;
+  const beforeRefund = await stats();
+  const refund = status => api.patch(`/api/payments/${payment.id}/status`).set(auth(admin.token)).send({ status });
+  await refund("REFUNDED").expect(200);
+  await refund("REFUNDED").expect(200);
+  await refund("PAID").expect(409);
+  const afterRefund = await stats();
+  assert.equal(Number(beforeRefund.totalRevenue) - Number(afterRefund.totalRevenue), amount);
+  assert.equal(Number(beforeRefund.platformRevenue) - Number(afterRefund.platformRevenue), amount / 10);
+
+  const place = () => api.post("/api/orders").set(auth(customer.token)).send(booking).expect(201);
+  const change = (id, token, status) => api.patch(`/api/orders/${id}/status`).set(auth(token)).send({ status });
+  const { body: { order: cancelled } } = await place();
+  const ownedOrders = await api.get("/api/orders/owner/orders").query({ shopId: second.id }).set(auth(owner.token)).expect(200);
+  assert.deepEqual(ownedOrders.body.orders.map(row => row.id), [cancelled.id]);
+  await api.get(`/api/orders/${cancelled.id}`).set(auth(owner.token)).expect(200);
+  await api.get(`/api/orders/${cancelled.id}`).set(auth(otherOwner.token)).expect(403);
+  await change(cancelled.id, otherCustomer.token, "CANCELLED").expect(403);
+  await change(cancelled.id, customer.token, "ACCEPTED_BY_LAUNDRY").expect(403);
+  await change(cancelled.id, owner.token, "ACCEPTED_BY_LAUNDRY").expect(200);
+  const dispatch = await api.post("/api/deliveries/assign").set(auth(admin.token)).send({ orderId: cancelled.id, driverId: driver.id }).expect(201);
+  await change(cancelled.id, customer.token, "CANCELLED").expect(200);
+  await change(cancelled.id, customer.token, "CANCELLED").expect(409);
+  await api.patch(`/api/deliveries/${dispatch.body.assignment.id}/picked-up`).set(auth(driver.token)).send({}).expect(409);
+  const ledger = await api.get("/api/deliveries/my-deliveries").set(auth(driver.token)).expect(200);
+  assert.ok(ledger.body.deliveries.some(row => row.orderId === cancelled.id && row.order.status === "CANCELLED"));
+  assert.equal(await prisma.notification.count({ where: { userId: driver.id, message: `Order #${cancelled.id} is now CANCELLED.` } }), 1);
+  const { body: { order: rejected } } = await place();
+  await change(rejected.id, owner.token, "REJECTED").expect(200);
+  await change(rejected.id, owner.token, "ACCEPTED_BY_LAUNDRY").expect(409);
+  await api.post("/api/payments").set(auth(owner.token)).send({ orderId: rejected.id, method: "CASH", amount: 100, status: "PAID" }).expect(409);
+  assert.equal(await prisma.payment.count({ where: { orderId: rejected.id } }), 0);
+  const { body: { order: prepaid } } = await place();
+  const prepaidPayment = await api.post("/api/payments").set(auth(owner.token)).send({
+    orderId: prepaid.id, amount: "100.00", method: "CASH", status: "PENDING",
+  }).expect(201);
+  const updatePrepaid = status => api.patch(`/api/payments/${prepaidPayment.body.payment.id}/status`).set(auth(owner.token)).send({ status });
+  await updatePrepaid("REFUNDED").expect(409);
+  await updatePrepaid("PAID").expect(200);
+  await change(prepaid.id, customer.token, "CANCELLED").expect(200);
+  assert.equal((await api.get(`/api/orders/${prepaid.id}`).set(auth(customer.token)).expect(200)).body.order.paymentStatus, "PAID");
+  await updatePrepaid("REFUNDED").expect(200);
+
+  const { body: { order: competing } } = await place();
+  await change(competing.id, owner.token, "ACCEPTED_BY_LAUNDRY").expect(200);
+  const assigned = await api.post("/api/deliveries/assign").set(auth(admin.token)).send({ orderId: competing.id, driverId: driver.id }).expect(201);
+  const race = await Promise.all([
+    change(competing.id, customer.token, "CANCELLED"),
+    api.patch(`/api/deliveries/${assigned.body.assignment.id}/picked-up`).set(auth(driver.token)).send({}),
+  ]);
+  assert.deepEqual(race.map(response => response.status).sort(), [200, 409]);
+  const final = (await api.get(`/api/orders/${competing.id}`).set(auth(customer.token)).expect(200)).body.order;
+  assert.equal(final.statusHistory.length, 3);
+  assert.equal(Boolean(final.deliveryAssignment.pickedUpAt), final.status === "PICKED_UP");
+  assert.ok(["CANCELLED", "PICKED_UP"].includes(final.status));
+  console.log("Verified profile, multi-shop onboarding, review moderation, refund accounting, cancellation, rejection and driver history");
   await api.patch(`/api/admin/users/${customer.id}/role`).set(auth(admin.token)).send({ role: "DRIVER" }).expect(200);
   await api.get("/api/orders/my-orders").set(auth(customer.token)).expect(401);
   console.log("Verified four-role order, payment, commission, notification, ownership and stale-session checks");

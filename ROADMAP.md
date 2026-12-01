@@ -1,6 +1,6 @@
 # PressGo roadmap
 
-Milestone 1 implementation and local acceptance checks are complete. Docker runtime and hosted CI execution remain open verification items. Milestone 2 is next. Work in milestone order. Record executed checks and release gates in PROJECT_STATUS.md.
+Milestone 1 implementation and local acceptance checks are complete. Docker runtime and hosted CI execution remain open verification items. Milestone 2 core acceptance passed on PostgreSQL and in Chrome. Continue web accessibility, production hardening and deployment checks alongside Flutter work against the verified contracts. Work in milestone order. Record executed checks and release gates in PROJECT_STATUS.md.
 
 | Priority | Milestone | Acceptance criteria |
 | --- | --- | --- |

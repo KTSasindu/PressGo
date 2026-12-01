@@ -139,6 +139,7 @@ model Review {
   id        Int      @id @default(autoincrement())
   orderId   Int      @unique
   rating    Int
+  isHidden  Boolean  @default(false)
   comment   String?
   createdAt DateTime @default(now())
 

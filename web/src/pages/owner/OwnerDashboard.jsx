@@ -24,7 +24,9 @@ const statusStyles = {
 const statusActionMap = {
   PENDING: [
     { label: "Accept", status: "ACCEPTED_BY_LAUNDRY" },
+    { label: "Reject order", status: "REJECTED" },
   ],
+  ACCEPTED_BY_LAUNDRY: [{ label: "Cancel before pickup", status: "CANCELLED" }],
   PICKED_UP: [{ label: "Received at Shop · Start Washing", status: "WASHING" }],
   WASHING: [{ label: "Ready For Delivery", status: "READY_FOR_DELIVERY" }],
   DELIVERED: [{ label: "Complete Order", status: "COMPLETED" }],
@@ -91,6 +93,33 @@ const isSameDay = (date, reference) =>
   date.getDate() === reference.getDate();
 
 function OwnerDashboard() {
+  const [shops, setShops] = useState(null);
+  const [shopId, setShopId] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient.get("/laundries/owner/shops", { signal: controller.signal })
+      .then(({ data }) => {
+        setShops(data.shops);
+        setShopId(data.shops[0]?.id);
+      })
+      .catch(err => { if (!controller.signal.aborted) setError(getApiErrorMessage(err, "Unable to load shops.")); });
+    return () => controller.abort();
+  }, []);
+  if (error) return <p role="alert" className="panel p-6">{error}</p>;
+  if (!shops) return <p role="status" className="panel p-6">Loading shops…</p>;
+  if (!shops.length) return <section className="panel p-6"><h1 className="text-2xl">Your shop workspace</h1><p className="mt-3">An administrator can assign a shop to this account.</p></section>;
+  return <div className="space-y-4">
+    {shops.length > 1 && <label className="block">Shop workspace
+      <select className="field mt-1" value={shopId} onChange={e => setShopId(Number(e.target.value))}>
+        {shops.map(shop => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+      </select>
+    </label>}
+    <OwnerWorkspace key={shopId} shopId={shopId} onRename={name => setShops(current => current.map(shop => shop.id === shopId ? { ...shop, name } : shop))} />
+  </div>;
+}
+
+function OwnerWorkspace({ shopId, onRename }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -125,7 +154,7 @@ function OwnerDashboard() {
         setLoading(true);
       }
       setError("");
-      const response = await apiClient.get("/orders/owner/orders");
+      const response = await apiClient.get("/orders/owner/orders", { params: { shopId } });
       const nextOrders = response.data?.orders || [];
 
       setOrders((currentOrders) => {
@@ -165,9 +194,10 @@ function OwnerDashboard() {
     try {
       setShopLoading(true);
       setShopError("");
-      const response = await apiClient.get("/laundries/owner/my-shop");
+      const response = await apiClient.get("/laundries/owner/my-shop", { params: { shopId } });
       const nextShop = response.data?.shop || null;
       setShop(nextShop);
+      setServices(nextShop?.services || []);
       setShopForm({
         name: nextShop?.name || "",
         address: nextShop?.address || "",
@@ -179,18 +209,6 @@ function OwnerDashboard() {
       setShopError(getApiErrorMessage(fetchError, "Unable to load your shop profile right now."));
     } finally {
       setShopLoading(false);
-    }
-  };
-
-  const fetchServices = async () => {
-    try {
-      setServicesLoading(true);
-      setServicesError("");
-      const response = await apiClient.get("/services/owner/my-services");
-      setServices(response.data?.services || []);
-    } catch (fetchError) {
-      setServicesError(getApiErrorMessage(fetchError, "Unable to load your services right now."));
-    } finally {
       setServicesLoading(false);
     }
   };
@@ -198,7 +216,6 @@ function OwnerDashboard() {
   useEffect(() => {
     fetchOrders();
     fetchShop();
-    fetchServices();
   }, []);
 
   useEffect(() => {
@@ -227,6 +244,7 @@ function OwnerDashboard() {
   }, []);
 
   const handleStatusUpdate = async (orderId, status) => {
+    if (["CANCELLED", "REJECTED"].includes(status) && !window.confirm(`Close order #${orderId} as ${status.toLowerCase()}?`)) return;
     try {
       setUpdatingOrderId(orderId);
       setError("");
@@ -265,6 +283,7 @@ function OwnerDashboard() {
       });
       const updatedShop = response.data?.shop || shop;
       setShop(updatedShop);
+      onRename(updatedShop.name);
       setShopForm({
         name: updatedShop?.name || "",
         address: updatedShop?.address || "",
@@ -390,7 +409,7 @@ function OwnerDashboard() {
     .filter((order) => order?.paymentStatus === "PAID")
     .reduce((sum, order) => sum + Number(order?.totalAmount || 0), 0);
   const pendingRevenue = orders
-    .filter((order) => order?.paymentStatus === "PENDING")
+    .filter((order) => order?.paymentStatus === "PENDING" && !["REJECTED", "CANCELLED"].includes(order.status))
     .reduce((sum, order) => sum + Number(order?.totalAmount || 0), 0);
   const completedPaidOrders = orders.filter(
     (order) =>

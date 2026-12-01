@@ -1,3 +1,4 @@
+import { findOwnerShop } from "../queries/ownerShop.js";
 import prisma from "../config/prisma.js";
 
 export const createLaundryShop = async (req, res) => {
@@ -120,17 +121,16 @@ export const getLaundryShopById = async (req, res) => {
   }
 };
 
+export const getOwnerShops = async (req, res) => {
+  const shops = await prisma.laundryShop.findMany({
+    where: { ownerId: req.user.id }, select: { id: true, name: true }, orderBy: { id: "asc" },
+  });
+  res.json({ shops });
+};
+
 export const getMyLaundryShop = async (req, res) => {
   try {
-    const shop = await prisma.laundryShop.findFirst({
-      where: {
-        ownerId: req.user.id,
-      },
-      include: {
-        services: true,
-        orders: true,
-      },
-    });
+    const shop = await findOwnerShop(req, { services: { orderBy: { createdAt: "desc" } }, orders: true });
 
     if (!shop) {
       return res.status(404).json({

@@ -23,18 +23,18 @@ PressGo is designed as an engineering portfolio project with a production-style 
 - View laundry services
 - Build and place orders
 - Track orders through workflow stages
-- Review completed orders
+- Edit contact details, cancel a pickup before collection, and review completed orders
 
 ### Laundry Owner
 
-- Manage shop profile
+- Switch among owned shops and manage shop profiles
 - Manage services
 - Process orders using a workflow / Kanban board
 - View revenue visibility
 
 ### Driver
 
-- View assigned deliveries
+- View active assignments and delivery history
 - Mark orders as picked up
 - Mark orders as delivered
 
@@ -43,7 +43,7 @@ PressGo is designed as an engineering portfolio project with a production-style 
 - Dashboard analytics
 - User management
 - Shop management
-- Payment management
+- Record payments and refunds, reconcile commissions and moderate reviews
 - Delivery dispatch management
 
 ### Platform

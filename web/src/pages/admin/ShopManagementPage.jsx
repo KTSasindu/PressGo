@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import CreateShopForm from "../../components/CreateShopForm.jsx";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
@@ -110,7 +111,7 @@ function ShopManagementPage() {
       const updatedShop = response.data?.shop;
 
       setShops((current) =>
-        current.map((shop) => (shop.id === shopId ? updatedShop || shop : shop))
+        current.map((shop) => (shop.id === shopId ? { ...shop, ...updatedShop } : shop))
       );
       setEditingShopId(null);
       setEditForm(emptyEditForm);
@@ -165,6 +166,13 @@ function ShopManagementPage() {
         description="Search shops, review owner details, update shop information, and control active or inactive status from one admin workspace."
       />
 
+      <CreateShopForm onCreated={shop => {
+        setShops(current => [shop, ...current]);
+        setSuccessMessage(`${shop.name} created.`);
+        setError("");
+        setSearchTerm("");
+        setActiveFilter("All");
+      }} />
       <section className="panel p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-3">

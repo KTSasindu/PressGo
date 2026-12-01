@@ -1,5 +1,18 @@
 # PressGo project status
 
+## Milestone 2 · Cross-role workflows
+
+Implemented on development/v1-release from clean commit 56b22cf. The booking-to-review lifecycle and its cancellation, rejection and refund branches passed local acceptance.
+
+- All roles can edit their own name and phone at /profile. Account email and role remain controlled separately. Admins onboard shops and select their owners. Owners can switch shops without mixing profile, service, order or revenue data. Older API clients can omit shopId to select the first owned shop.
+- Customers may cancel their own pending or accepted bookings before collection. Owners can reject pending orders. A conditional order write resolves competing cancellation and pickup. Incoming bookings and handoffs now notify the relevant customer, owner or assigned driver in the same transaction. Driver history includes delivered and cancelled assignments.
+- Order details support recording a manual receipt and a full refund. Admin Payments can open any order by ID. Cancellation preserves the payment record. An operator records a refund after returning funds. Paid commission records remain auditable and refunded orders leave recognized revenue. The server rejects collection on closed orders and refuses reopening a refunded payment.
+- Customers can read published reviews on the shop page. Admins can hide and restore them. The additive review-visibility migration preserves existing reviews. Swagger matches 47 mounted operations across 42 paths.
+- Verification ran on disposable PostgreSQL 18 databases. All six migrations applied. Upgrading a database with a pre-existing review preserved its ID, content and public visibility. Prisma validate, generate and migrate diff passed. The expanded isolated-workflow regression covered multiple shops, refunds and their effect on commission, moderation, ownership and competing pickup/cancellation. Jest passed 21 tests and the web polling test passed. Vite built 125 modules. No web or backend lint/typecheck scripts exist.
+- Headless Chrome exercised shop creation and switching, moderation, driver history, profile persistence, booking, cancellation, cash receipt, refund, navigation and cross-tab logout. Build output still warns about Browserslist data and the pg driver warns about overlapping queries. Docker remains unavailable locally.
+
+Manual check: on a disposable database follow QUICK_START.md. Create a second shop in Admin → Shops, switch to it as owner and add a service. Book as customer, accept and dispatch, then cancel before pickup. Check the driver history and customer timeline. On another order record cash, return the funds in the demo scenario and record the refund. Hide and restore a completed-order review and verify its shop-page visibility.
+
 ## Audit baseline
 
 Inspected development/v1-release at 3f8366c on 2026-12-02. The working tree was initially clean. README, deployment and May audit notes were compared with the mounted Express routers, middleware, controllers, Zod schemas, migrations and seed, web callers, role pages, package scripts, Docker, CI and Jest tests.
@@ -52,7 +65,7 @@ Paths below include the Express mount prefix. The production routers expose 43 o
 | Production config | Started the production Node entry point with temporary secrets and allowed HTTPS frontend origin. Checked root liveness, Swagger, a real database read, accepted and denied CORS origins and removal of diagnostic routes in production. |
 | Contracts and infrastructure | Compared mounted router methods/paths to generated Swagger. All 43 matched. Parsed both YAML files, checked Linux dependencies in the web lockfile, checked environment-file ignore rules and ran git diff --check. Docker and hosted Actions execution are pending. |
 
-### Remaining issues
+### Remaining issues at the Milestone 1 handoff
 
 - Milestone 2 should finish profile editing, user-facing payment actions and shop onboarding, clarify cancellation and refund policy, and verify ownership for users with more than one shop. Owner queries currently assume one primary shop. Admin payment management is primarily a list in the web UI. Review moderation and dedicated driver history still need acceptance.
 - Cash/payment records and commissions exist. Online payment settlement, maps and native clients remain future work. Existing databases may contain old demo accounts or historical financial inconsistencies. No backfill or credential rotation was performed.

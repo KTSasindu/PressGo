@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
@@ -23,6 +24,7 @@ const formatDate = (value) =>
     : "N/A";
 
 function PaymentManagementPage() {
+  const navigate = useNavigate();
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -94,6 +96,13 @@ function PaymentManagementPage() {
         description="Review customer payments, filter by status, and search order-linked records from one clean admin workspace."
       />
 
+      <form className="panel flex flex-wrap items-end gap-3 p-6" onSubmit={event => {
+        event.preventDefault();
+        navigate(`/orders/${new FormData(event.currentTarget).get("orderId")}`);
+      }}>
+        <label>Order number<input name="orderId" className="field mt-1" type="number" min="1" step="1" required /></label>
+        <button className="btn-primary">Open order payment</button>
+      </form>
       <section className="panel p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-3">
@@ -155,7 +164,7 @@ function PaymentManagementPage() {
                     Payment #{payment.id}
                   </p>
                   <h2 className="mt-3 text-2xl font-semibold text-white">
-                    Order #{payment?.orderId ?? "N/A"}
+                    <Link className="underline" to={`/orders/${payment.orderId}`}>Order #{payment.orderId}</Link>
                   </h2>
                   <p className="mt-2 text-sm text-slate-300">
                     {payment?.order?.customer?.name || "Customer unavailable"}

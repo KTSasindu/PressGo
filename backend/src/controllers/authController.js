@@ -8,6 +8,20 @@ const sanitizeUser = (user) => {
   return safeUser;
 };
 
+const profileFields = { id: true, name: true, email: true, phone: true, role: true };
+
+export const getProfile = async (req, res) => {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.id }, select: profileFields });
+  res.json({ user });
+};
+
+export const updateProfile = async (req, res) => {
+  const user = await prisma.user.update({
+    where: { id: req.user.id }, data: req.body, select: profileFields,
+  });
+  res.json({ user });
+};
+
 export const registerUser = async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;

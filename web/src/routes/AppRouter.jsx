@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import ReviewManagementPage from "../pages/admin/ReviewManagementPage.jsx";
+import ProfilePage from "../pages/ProfilePage.jsx";
 import MainLayout from "../layouts/MainLayout.jsx";
 import HomePage from "../pages/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
@@ -22,6 +24,7 @@ function AppRouter() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route element={<ProtectedRoute />}>
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/laundries/:id" element={<LaundryDetailsPage />} />
         </Route>
         <Route path="/login" element={<LoginPage />} />
@@ -40,7 +43,8 @@ function AppRouter() {
           <Route path="/customer/orders" element={<CustomerOrdersPage />} />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["DRIVER"]} />}>
-          <Route path="/driver/dashboard" element={<DriverDashboard />} />
+          <Route path="/driver/dashboard" element={<DriverDashboard key="active" />} />
+          <Route path="/driver/history" element={<DriverDashboard key="history" history />} />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["LAUNDRY_OWNER"]} />}>
           <Route path="/owner/dashboard" element={<OwnerDashboard />} />
@@ -50,6 +54,7 @@ function AppRouter() {
           <Route path="/admin/deliveries" element={<DeliveryManagementPage />} />
           <Route path="/admin/payments" element={<PaymentManagementPage />} />
           <Route path="/admin/shops" element={<ShopManagementPage />} />
+          <Route path="/admin/reviews" element={<ReviewManagementPage />} />
           <Route path="/admin/users" element={<UserManagementPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

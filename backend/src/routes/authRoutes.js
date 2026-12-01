@@ -1,7 +1,8 @@
 import express from "express";
-import { registerUser, loginUser } from "../controllers/authController.js";
+import { registerUser, loginUser, getProfile, updateProfile } from "../controllers/authController.js";
 import { validate } from "../middlewares/validateMiddleware.js";
-import { registerSchema, loginSchema } from "../validations/authValidation.js";
+import authMiddleware from "../middlewares/authMiddleware.js";
+import { registerSchema, loginSchema, profileSchema } from "../validations/authValidation.js";
 
 const router = express.Router();
 
@@ -91,4 +92,31 @@ router.post("/register", validate(registerSchema), registerUser);
  */
 router.post("/login", validate(loginSchema), loginUser);
 
+/**
+ * @swagger
+ * /api/auth/me:
+ *   get:
+ *     summary: Get the signed-in user's contact details
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Profile in the user property }
+ *   patch:
+ *     summary: Update the signed-in user's contact details
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, phone]
+ *             additionalProperties: false
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 100 }
+ *               phone: { type: string, nullable: true }
+ *     responses:
+ *       200: { description: Updated profile in the user property }
+ */
+router.get("/me", authMiddleware, getProfile);
+router.patch("/me", authMiddleware, validate(profileSchema), updateProfile);
 export default router;

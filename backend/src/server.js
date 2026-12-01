@@ -104,7 +104,8 @@ app.get("/", (req, res) => {
 
 // API routes
 app.use("/api", apiLimiter);
-app.use("/api/auth", authLimiter, authRoutes);
+app.use(["/api/auth/login", "/api/auth/register"], authLimiter);
+app.use("/api/auth", authRoutes);
 if (config.nodeEnv !== "production") app.use("/api/test", testRoutes);
 app.use("/api/laundries", laundryRoutes);
 app.use("/api/services", serviceRoutes);

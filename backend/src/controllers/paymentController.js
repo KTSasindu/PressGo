@@ -8,7 +8,10 @@ const orderScope = (user) => {
 };
 
 async function recordStatus(tx, order, status) {
-  await tx.order.update({ where: { id: order.id }, data: { paymentStatus: status } });
+  await tx.order.update({ where: {
+    id: order.id,
+    ...(status === "PAID" || status === "PENDING" ? { status: { notIn: ["REJECTED", "CANCELLED"] } } : {}),
+  }, data: { paymentStatus: status } });
   if (status === "PAID") {
     const platformAmount = new Prisma.Decimal(order.totalAmount).div(10);
     await tx.commission.upsert({
@@ -30,6 +33,7 @@ export const createPayment = async (req, res) => {
   const { orderId, method, amount, status = "PENDING" } = req.body;
   const order = await prisma.order.findFirst({ where: { id: orderId, ...orderScope(req.user) } });
   if (!order) return res.status(404).json({ message: "Order not found" });
+  if (status === "REFUNDED") return res.status(409).json({ message: "A refund requires a paid record" });
   if (!new Prisma.Decimal(order.totalAmount).equals(amount)) {
     return res.status(400).json({ message: "Payment amount must match the order total" });
   }
@@ -42,6 +46,7 @@ export const createPayment = async (req, res) => {
     });
     res.status(201).json({ message: "Payment recorded successfully", payment });
   } catch (error) {
+    if (error.code === "P2025") return res.status(409).json({ message: "This order is closed for payment" });
     if (error.code === "P2002") return res.status(409).json({ message: "Payment already exists" });
     throw error;
   }
@@ -55,6 +60,16 @@ export const updatePaymentStatus = async (req, res) => {
   if (!payment) return res.status(404).json({ message: "Payment not found" });
   const { order, ...current } = payment;
   if (current.status === status) return res.json({ message: "Payment status unchanged", payment: current });
+
+  if (status === "PAID" && !new Prisma.Decimal(current.amount).equals(order.totalAmount)) {
+    return res.status(409).json({ message: "Payment amount differs from the order total" });
+  }
+  const transitions = {
+    PENDING: ["PAID", "FAILED"], FAILED: ["PENDING", "PAID"], PAID: ["REFUNDED"], REFUNDED: [],
+  };
+  if (!transitions[current.status]?.includes(status)) {
+    return res.status(409).json({ message: "Invalid payment status transition" });
+  }
 
   try {
     const updated = await prisma.$transaction(async (tx) => {

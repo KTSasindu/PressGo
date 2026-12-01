@@ -1,3 +1,4 @@
+import ShopReviews from "../../components/ShopReviews.jsx";
 import { isShopOpenNow } from "../../utils/shopHours.js";
 import { useEffect, useMemo, useState } from "react";
 import { getUser } from "../../utils/authStorage.js";
@@ -113,6 +114,11 @@ function LaundryDetailsPage() {
     event.preventDefault();
 
     if (!selectedItems.length || !pickupAddress || !pickupDate) {
+      return;
+    }
+
+    if (Date.parse(pickupDate) <= Date.now()) {
+      setSubmitError("Choose a future pickup time.");
       return;
     }
 
@@ -496,11 +502,12 @@ function LaundryDetailsPage() {
 
             <div className="mt-6 space-y-4">
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="pickup-address" className="mb-2 block text-sm text-slate-300">
                   Pickup Address
                 </label>
                 <textarea
                   className="field min-h-28 resize-none"
+                  id="pickup-address"
                   placeholder="Enter your full pickup address"
                   value={pickupAddress}
                   onChange={(event) => setPickupAddress(event.target.value)}
@@ -508,10 +515,11 @@ function LaundryDetailsPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="pickup-date" className="mb-2 block text-sm text-slate-300">
                   Pickup Date
                 </label>
                 <input
+                  id="pickup-date"
                   type="datetime-local"
                   className="field"
                   value={pickupDate}
@@ -566,6 +574,7 @@ function LaundryDetailsPage() {
           </form>
         </section>}
       </div>
+      <ShopReviews key={id} shopId={id} />
     </div>
   );
 }

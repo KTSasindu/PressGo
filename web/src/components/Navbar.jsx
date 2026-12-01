@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   clearAuthData,
   dashboardPaths,
   getUser,
   isAuthenticated,
+  subscribeSession,
+  getStoredUser,
 } from "../utils/authStorage.js";
 import NotificationBell from "./NotificationBell.jsx";
 
@@ -13,6 +15,7 @@ function Navbar() {
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const authenticated = isAuthenticated();
+  useSyncExternalStore(subscribeSession, getStoredUser);
   const user = getUser();
   const displayName = user?.name || "Account";
   const displayEmail = user?.email || "Signed-in session";
@@ -22,12 +25,15 @@ function Navbar() {
   const navItems = authenticated
     ? [
         { label: "Dashboard", to: dashboardPath },
+        { label: "My profile", to: "/profile" },
+        ...(user?.role === "DRIVER" ? [{ label: "Delivery history", to: "/driver/history" }] : []),
         ...(ordersPath ? [{ label: "Orders", to: ordersPath }] : []),
         ...(user?.role === "ADMIN"
           ? [
               { label: "Deliveries", to: "/admin/deliveries" },
               { label: "Payments", to: "/admin/payments" },
               { label: "Shops", to: "/admin/shops" },
+              { label: "Reviews", to: "/admin/reviews" },
               { label: "Users", to: "/admin/users" },
             ]
           : []),

@@ -1,3 +1,4 @@
+import { findOwnerShop } from "../queries/ownerShop.js";
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma.js";
 
@@ -46,27 +47,33 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    const order = await prisma.order.create({
-      data: {
-        customerId: req.user.id,
-        laundryShopId: Number(laundryShopId),
-        pickupAddress,
-        pickupDate: new Date(pickupDate),
-        totalAmount,
-        items: { create: orderItemsData },
-        statusHistory: {
-          create: { status: "PENDING", note: "Order created by customer", changedBy: req.user.id },
-        },
-      },
-      include: {
-        items: {
-          include: {
-            service: true,
+    const order = await prisma.$transaction(async tx => {
+      const created = await tx.order.create({
+        data: {
+          customerId: req.user.id,
+          laundryShopId: Number(laundryShopId),
+          pickupAddress,
+          pickupDate: new Date(pickupDate),
+          totalAmount,
+          items: { create: orderItemsData },
+          statusHistory: {
+            create: { status: "PENDING", note: "Order created by customer", changedBy: req.user.id },
           },
         },
-        laundryShop: true,
-        statusHistory: true,
-      },
+        include: {
+          items: {
+            include: {
+              service: true,
+            },
+          },
+          laundryShop: true,
+          statusHistory: true,
+        },
+      });
+      await tx.notification.create({ data: {
+        userId: shop.ownerId, title: "New laundry order", message: `Order #${created.id} is awaiting acceptance.`, type: "ORDER_STATUS",
+      } });
+      return created;
     });
 
     res.status(201).json({
@@ -108,11 +115,7 @@ export const getMyOrders = async (req, res) => {
 
 export const getLaundryOwnerOrders = async (req, res) => {
   try {
-    const shop = await prisma.laundryShop.findFirst({
-      where: {
-        ownerId: req.user.id,
-      },
-    });
+    const shop = await findOwnerShop(req);
 
     if (!shop) {
       return res.status(404).json({
@@ -237,16 +240,8 @@ export const getOrderById = async (req, res) => {
       });
     }
 
-    if (req.user.role === "LAUNDRY_OWNER") {
-      const shop = await prisma.laundryShop.findFirst({
-        where: { ownerId: req.user.id },
-      });
-
-      if (!shop || order.laundryShopId !== shop.id) {
-        return res.status(403).json({
-          message: "You can only view orders of your own laundry shop",
-        });
-      }
+    if (req.user.role === "LAUNDRY_OWNER" && order.laundryShop.ownerId !== req.user.id) {
+      return res.status(403).json({ message: "You can only view orders of your own laundry shop" });
     }
 
     res.json({ order });
@@ -283,6 +278,10 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
+    if (req.user.role === "CUSTOMER" && (order.customerId !== req.user.id || status !== "CANCELLED")) {
+      return res.status(403).json({ message: "Customers can only cancel their own orders" });
+    }
+
     const nextStatuses = {
       PENDING: ["ACCEPTED_BY_LAUNDRY", "REJECTED", "CANCELLED"],
       ACCEPTED_BY_LAUNDRY: ["CANCELLED"],
@@ -294,20 +293,27 @@ export const updateOrderStatus = async (req, res) => {
       return res.status(409).json({ message: "Invalid transition from the current order status" });
     }
 
-    const [updatedOrder] = await prisma.$transaction([
-      prisma.order.update({
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.update({
         where: { id: order.id, status: order.status },
         data: { status, statusHistory: { create: { status, note, changedBy: req.user.id } } },
         include: {
           items: { include: { service: true } }, laundryShop: true,
+          deliveryAssignment: { select: { driverId: true } },
           statusHistory: { orderBy: { createdAt: "desc" } },
         },
-      }),
-      prisma.notification.create({ data: {
-        userId: order.customerId, title: "Order Status Updated",
-        message: `Your order #${order.id} status changed to ${status}.`, type: "ORDER_STATUS",
-      } }),
-    ]);
+      });
+      const recipients = new Set([order.customerId]);
+      if (req.user.role === "CUSTOMER") recipients.add(order.laundryShop.ownerId);
+      if (status === "CANCELLED" && updated.deliveryAssignment) recipients.add(updated.deliveryAssignment.driverId);
+      if (status === "READY_FOR_DELIVERY" && updated.deliveryAssignment) recipients.add(updated.deliveryAssignment.driverId);
+      await tx.notification.createMany({
+        data: Array.from(recipients, userId => ({
+          userId, title: "Order Status Updated", message: `Order #${order.id} is now ${status}.`, type: "ORDER_STATUS",
+        })),
+      });
+      return updated;
+    });
     res.json({ message: "Order status updated successfully", order: updatedOrder });
   } catch (error) {
     if (error.code === "P2025") return res.status(409).json({ message: "Order status has changed" });

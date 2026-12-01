@@ -17,3 +17,8 @@ export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(1, "Password is required"),
 });
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  phone: z.string().trim().regex(/^(?=(?:\D*\d){7})[+0-9() -]{7,25}$/, "Enter a valid contact number").nullable(),
+}).strict();

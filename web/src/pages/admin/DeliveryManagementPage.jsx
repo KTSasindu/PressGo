@@ -3,7 +3,7 @@ import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 
-const deliveryFilters = ["All", "Pending Pickup", "In Transit", "Delivered"];
+const deliveryFilters = ["All", "Pending Pickup", "In Transit", "Delivered", "Cancelled"];
 
 const statusStyles = {
   PENDING: "border-amber-400/30 bg-amber-500/10 text-amber-200",
@@ -26,7 +26,8 @@ const formatDate = (value) =>
     : "Not yet";
 
 const getDeliveryState = (delivery) => {
-  if (delivery?.deliveredAt) {
+  if (["CANCELLED", "REJECTED"].includes(delivery?.order?.status)) return "Cancelled";
+  if (delivery?.deliveredAt || ["DELIVERED", "COMPLETED"].includes(delivery?.order?.status)) {
     return "Delivered";
   }
 
