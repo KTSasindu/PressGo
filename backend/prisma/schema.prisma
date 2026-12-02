@@ -120,6 +120,7 @@ model OrderItem {
   id        Int     @id @default(autoincrement())
   orderId   Int
   serviceId Int
+  serviceSnapshot Json?
   quantity  Decimal
   price     Decimal
 

@@ -240,6 +240,20 @@ try {
   const savedDriver = await prisma.user.findUniqueOrThrow({ where: { id: otherDriver.id }, select: { role: true } });
   assert.equal(Boolean(await prisma.deliveryAssignment.findUnique({ where: { orderId: dispatchOrder.id } })), savedDriver.role === "DRIVER");
 
+  await api.patch(`/api/services/${service.id}`).set(auth(owner.token)).send({
+    name: "Changed catalog service", unitType: "KG", price: 150, description: "New terms",
+  }).expect(200);
+  const detail = await api.get(`/api/orders/${bookedId}`).set(auth(customer.token)).expect(200);
+  const repeat = await sendBooking(customer, retryBooking).expect(200);
+  for (const receipt of [detail.body.order, repeat.body.order]) {
+    assert.equal(receipt.items[0].service.name, "Fold");
+    assert.equal(receipt.items[0].service.unitType, "ITEM");
+    assert.equal(receipt.items[0].service.description, null);
+    assert.equal(Number(receipt.items[0].service.price), 100);
+  }
+  assert.equal((await api.get(`/api/laundries/${second.id}`).expect(200)).body.shop.services[0].name, "Changed catalog service");
+  console.log("Booked service terms and unit price survived catalog changes and booking retries");
+
   const a = await createOperator("ADMIN", "admin-a@example.test");
   const b = await createOperator("ADMIN", "admin-b@example.test");
   const demotions = await Promise.all([roleChange(a, b.id, "CUSTOMER"), roleChange(b, a.id, "CUSTOMER")]);

@@ -1,3 +1,4 @@
+import { bookedOrder, serviceSnapshot } from "../queries/bookedService.js";
 import { lockAccounts } from "../queries/lockedAccounts.js";
 import { findOwnerShop } from "../queries/ownerShop.js";
 import { Prisma } from "@prisma/client";
@@ -47,7 +48,7 @@ export const createOrder = async (req, res) => {
         return { status: 400, message: "Item-based services require whole quantities" };
       }
       totalAmount = totalAmount.plus(new Prisma.Decimal(service.price).times(quantity));
-      orderItems.push({ serviceId, quantity, price: service.price });
+      orderItems.push({ serviceId, quantity, price: service.price, serviceSnapshot: serviceSnapshot(service) });
     }
     const order = await tx.order.create({
       data: {
@@ -63,7 +64,7 @@ export const createOrder = async (req, res) => {
     return { status: 201, message: "Order created successfully", order };
   });
   const { status, ...body } = result;
-  res.status(status).json(body);
+  res.status(status).json(body.order ? { ...body, order: bookedOrder(body.order) } : body);
 };
 
 export const getMyOrders = async (req, res) => {
@@ -86,7 +87,7 @@ export const getMyOrders = async (req, res) => {
       },
     });
 
-    res.json({ orders });
+    res.json({ orders: orders.map(bookedOrder) });
   } catch (error) {
     console.error("Get my orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
@@ -127,7 +128,7 @@ export const getLaundryOwnerOrders = async (req, res) => {
       },
     });
 
-    res.json({ orders });
+    res.json({ orders: orders.map(bookedOrder) });
   } catch (error) {
     console.error("Get owner orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
@@ -158,7 +159,7 @@ export const getAllOrders = async (req, res) => {
       },
     });
 
-    res.json({ orders });
+    res.json({ orders: orders.map(bookedOrder) });
   } catch (error) {
     console.error("Get all orders error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
@@ -224,7 +225,7 @@ export const getOrderById = async (req, res) => {
       return res.status(403).json({ message: "You can only view orders of your own laundry shop" });
     }
 
-    res.json({ order });
+    res.json({ order: bookedOrder(order) });
   } catch (error) {
     console.error("Get order error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
@@ -294,7 +295,7 @@ export const updateOrderStatus = async (req, res) => {
       });
       return updated;
     });
-    res.json({ message: "Order status updated successfully", order: updatedOrder });
+    res.json({ message: "Order status updated successfully", order: bookedOrder(updatedOrder) });
   } catch (error) {
     if (error.code === "P2025") return res.status(409).json({ message: "Order status has changed" });
     throw error;

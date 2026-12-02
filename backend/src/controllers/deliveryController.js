@@ -1,3 +1,4 @@
+import { bookedOrder } from "../queries/bookedService.js";
 import { lockAccounts } from "../queries/lockedAccounts.js";
 import prisma from "../config/prisma.js";
 
@@ -91,7 +92,7 @@ export const getMyDeliveries = async (req, res) => {
       },
     });
 
-    res.json({ deliveries });
+    res.json({ deliveries: deliveries.map(row => ({ ...row, order: bookedOrder(row.order) })) });
   } catch (error) {
     console.error("Get my deliveries error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });

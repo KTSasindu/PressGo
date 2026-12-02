@@ -99,7 +99,7 @@ router.post(
  * /api/orders/my-orders:
  *   get:
  *     summary: Get logged-in customer orders
- *     description: Each order includes its payment record or null.
+ *     description: Each order includes its payment record or null. Order items describe the booked service and its unit price.
  *     tags:
  *       - Orders
  *     security:

@@ -44,6 +44,8 @@ const router = express.Router();
  *               password:
  *                 type: string
  *                 format: password
+ *                 minLength: 8
+ *                 description: Include uppercase, lowercase and a number. Maximum 72 UTF-8 bytes.
  *               role:
  *                 type: string
  *                 enum: [CUSTOMER]

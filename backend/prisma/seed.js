@@ -1,3 +1,4 @@
+import { serviceSnapshot } from "../src/queries/bookedService.js";
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import prisma from "../src/config/prisma.js";
@@ -35,7 +36,7 @@ async function seedDemo(tx, password) {
     const key = { laundryShopId: shop.id, name: service.name };
     const row = await tx.service.findFirst({ where: key, orderBy: { id: "asc" } }) ??
       await tx.service.create({ data: { ...key, ...service } });
-    items.push({ serviceId: row.id, quantity: service.unitType === "KG" ? 2 : 5, price: row.price });
+    items.push({ serviceId: row.id, quantity: row.unitType === "KG" ? 2 : 5, price: row.price, serviceSnapshot: serviceSnapshot(row) });
   }
 
   const marker = { status: "PENDING", note: "Demo order created", changedBy: users.CUSTOMER };

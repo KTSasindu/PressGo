@@ -45,7 +45,8 @@ npm run web:build
 The Jest bootstrap supplies a random signing key and an unreachable database address. For the separate database-backed workflow check, create a **new empty database** whose name ends in `_test` and set `PRESSGO_TEST_DATABASE_URL` to its URL. From `backend/` run:
 
 ```bash
-DATABASE_URL="$PRESSGO_TEST_DATABASE_URL" npx prisma migrate deploy
+: "${PRESSGO_TEST_DATABASE_URL:?Set the disposable test database URL first}"
+DIRECT_DATABASE_URL="$PRESSGO_TEST_DATABASE_URL" DATABASE_URL="$PRESSGO_TEST_DATABASE_URL" npx prisma migrate deploy
 NODE_ENV=test node tests/isolated-workflow.mjs
 ```
 

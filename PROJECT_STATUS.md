@@ -1,5 +1,11 @@
 # PressGo project status
 
+## Receipt history and production policy
+
+Customer, owner, admin and driver order responses now keep the booked service name, unit, description, estimate and unit price after catalog edits. Existing clients continue reading item.service. The ninth migration captured the current catalog terms for all 10 historical lines in the disposable restore rehearsal. Older catalog values predating this migration cannot be reconstructed. Fresh migration, Prisma diff and the cross-role receipt/retry checks passed.
+
+All 32 Jest tests passed across seven suites, including a production-mode Express check for exact-origin CORS, trusted-client login rate limits, disabled diagnostics and invalid environment settings. QUICK_START.md explicitly sets both Prisma connection variables when migrating an isolated test database.
+
 ## Operator setup, recovery and web forms
 
 A fresh installation can create its first admin using `npm run admin:bootstrap` from the backend operator shell. The command creates a new account once, serializes competing invocations and preserves existing customers. Public registration and bootstrap reject passwords exceeding bcrypt's 72-byte input limit. Existing logins retain their previous behavior. Follow DEPLOYMENT.md for secret injection and recovery.
