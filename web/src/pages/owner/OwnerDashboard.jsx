@@ -577,13 +577,13 @@ function OwnerWorkspace({ shopId, onRename }) {
           ) : null}
 
           {!shopLoading && shopError ? (
-            <div className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+            <div role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
               {shopError}
             </div>
           ) : null}
 
           {!shopLoading && shopSuccess ? (
-            <div className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
+            <div role="status" className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
               {shopSuccess}
             </div>
           ) : null}
@@ -591,10 +591,11 @@ function OwnerWorkspace({ shopId, onRename }) {
           {!shopLoading && !shopError && shop ? (
             <form className="mt-6 space-y-4" onSubmit={handleShopSubmit}>
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="shop-name" className="mb-2 block text-sm text-slate-300">
                   Shop Name
                 </label>
                 <input
+                  id="shop-name"
                   name="name"
                   className="field"
                   value={shopForm.name}
@@ -605,10 +606,11 @@ function OwnerWorkspace({ shopId, onRename }) {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="shop-address" className="mb-2 block text-sm text-slate-300">
                   Address
                 </label>
                 <textarea
+                  id="shop-address"
                   name="address"
                   rows="3"
                   className="field resize-none"
@@ -621,10 +623,11 @@ function OwnerWorkspace({ shopId, onRename }) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-phone" className="mb-2 block text-sm text-slate-300">
                     Phone
                   </label>
                   <input
+                    id="shop-phone"
                     name="phone"
                     className="field"
                     value={shopForm.phone}
@@ -634,10 +637,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-status" className="mb-2 block text-sm text-slate-300">
                     Status
                   </label>
                   <input
+                    id="shop-status"
                     className="field"
                     value={shop.status || "N/A"}
                     disabled
@@ -648,10 +652,11 @@ function OwnerWorkspace({ shopId, onRename }) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-openTime" className="mb-2 block text-sm text-slate-300">
                     Open Time
                   </label>
                   <input
+                    id="shop-openTime"
                     type="time"
                     name="openTime"
                     className="field"
@@ -661,10 +666,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-closeTime" className="mb-2 block text-sm text-slate-300">
                     Close Time
                   </label>
                   <input
+                    id="shop-closeTime"
                     type="time"
                     name="closeTime"
                     className="field"
@@ -700,23 +706,24 @@ function OwnerWorkspace({ shopId, onRename }) {
           </div>
 
           {servicesError ? (
-            <div className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+            <div role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
               {servicesError}
             </div>
           ) : null}
 
           {serviceSuccess ? (
-            <div className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
+            <div role="status" className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
               {serviceSuccess}
             </div>
           ) : null}
 
           <form className="mt-6 grid gap-4 md:grid-cols-2" onSubmit={handleCreateService}>
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-name" className="mb-2 block text-sm text-slate-300">
                 Service Name
               </label>
               <input
+                id="new-service-name"
                 name="name"
                 className="field"
                 value={serviceForm.name}
@@ -727,10 +734,11 @@ function OwnerWorkspace({ shopId, onRename }) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-unitType" className="mb-2 block text-sm text-slate-300">
                 Unit Type
               </label>
               <select
+                id="new-service-unitType"
                 name="unitType"
                 className="field"
                 value={serviceForm.unitType}
@@ -743,10 +751,11 @@ function OwnerWorkspace({ shopId, onRename }) {
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-description" className="mb-2 block text-sm text-slate-300">
                 Description
               </label>
               <textarea
+                id="new-service-description"
                 name="description"
                 rows="3"
                 className="field resize-none"
@@ -757,10 +766,11 @@ function OwnerWorkspace({ shopId, onRename }) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-price" className="mb-2 block text-sm text-slate-300">
                 Price
               </label>
               <input
+                id="new-service-price"
                 name="price"
                 type="number"
                 min="0"
@@ -774,10 +784,11 @@ function OwnerWorkspace({ shopId, onRename }) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-estimatedTime" className="mb-2 block text-sm text-slate-300">
                 Estimated Time
               </label>
               <input
+                id="new-service-estimatedTime"
                 name="estimatedTime"
                 className="field"
                 value={serviceForm.estimatedTime}
@@ -823,10 +834,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                     {isEditing ? (
                       <div className="grid gap-4 md:grid-cols-2">
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-name`} className="mb-2 block text-sm text-slate-300">
                             Service Name
                           </label>
                           <input
+                            id={`service-${service.id}-name`}
                             name="name"
                             className="field"
                             value={editingServiceForm.name}
@@ -836,10 +848,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-unitType`} className="mb-2 block text-sm text-slate-300">
                             Unit Type
                           </label>
                           <select
+                            id={`service-${service.id}-unitType`}
                             name="unitType"
                             className="field"
                             value={editingServiceForm.unitType}
@@ -852,10 +865,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                         </div>
 
                         <div className="md:col-span-2">
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-description`} className="mb-2 block text-sm text-slate-300">
                             Description
                           </label>
                           <textarea
+                            id={`service-${service.id}-description`}
                             name="description"
                             rows="3"
                             className="field resize-none"
@@ -866,10 +880,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-price`} className="mb-2 block text-sm text-slate-300">
                             Price
                           </label>
                           <input
+                            id={`service-${service.id}-price`}
                             name="price"
                             type="number"
                             min="0"
@@ -882,10 +897,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-estimatedTime`} className="mb-2 block text-sm text-slate-300">
                             Estimated Time
                           </label>
                           <input
+                            id={`service-${service.id}-estimatedTime`}
                             name="estimatedTime"
                             className="field"
                             value={editingServiceForm.estimatedTime}
@@ -1004,7 +1020,7 @@ function OwnerWorkspace({ shopId, onRename }) {
       ) : null}
 
       {!loading && error ? (
-        <section className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
+        <section role="alert" className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
           {error}
         </section>
       ) : null}

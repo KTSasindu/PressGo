@@ -146,7 +146,7 @@ npm run backend:test
 npm run web:build
 ```
 
-Public registration creates customer accounts. Admins assign operational roles. Demo accounts are available only when an operator explicitly seeds a disposable database with a locally supplied password.
+Initialize the first administrator using the operator command in the deployment guide. Public registration creates customer accounts. Admins assign operational roles. Demo accounts are available only when an operator explicitly seeds a disposable database with a locally supplied password.
 
 ## API Documentation
 

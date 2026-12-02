@@ -37,6 +37,33 @@ async function checkNavigation(page, width) {
   assert.equal(await bell.evaluate(el => el === document.activeElement), true);
 }
 
+async function checkFormLabels(page, dashboard) {
+  async function assertLabels() {
+    const missing = await page.locator("main input:visible, main select:visible, main textarea:visible").evaluateAll(
+      nodes => nodes.filter(el => !el.labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby"))
+        .map(el => el.name || el.tagName)
+    );
+    assert.deepEqual(missing, [], "Unlabelled controls on " + new URL(page.url()).pathname);
+  }
+  if (dashboard === "/owner/dashboard") {
+    await page.getByRole("button", { name: "Edit Service" }).first().click();
+    await page.getByLabel("Service Name", { exact: true }).last().waitFor();
+    await assertLabels();
+  }
+  if (dashboard === "/admin/dashboard") {
+    await page.goto("/admin/deliveries");
+    await page.getByLabel("Driver", { exact: true }).waitFor();
+    await assertLabels();
+    await page.goto("/admin/shops");
+    await page.getByRole("button", { name: "Edit Shop" }).first().click();
+    await page.getByLabel("Shop Name", { exact: true }).last().waitFor();
+    await assertLabels();
+    await page.goto("/admin/users");
+    await page.getByLabel(/Change Role for/).first().waitFor();
+    await assertLabels();
+  }
+}
+
 async function bookPickup(page) {
   await page.goto("/");
   await page.locator('a[href^="/laundries/"]').first().click();
@@ -85,6 +112,7 @@ try {
       await page.getByRole("button", { name: "Login" }).click();
       await page.waitForURL(baseURL + dashboard);
       for (const width of [390, 1280]) await checkNavigation(page, width);
+      await checkFormLabels(page, dashboard);
       await page.getByRole("button", { name: "Open navigation menu" }).click();
       await page.getByRole("link", { name: "My profile" }).click();
       await page.waitForFunction(() => location.pathname === "/profile" && document.activeElement.id === "main-content");

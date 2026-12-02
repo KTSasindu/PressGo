@@ -152,13 +152,13 @@ function UserManagementPage() {
       ) : null}
 
       {!loading && error ? (
-        <section className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
+        <section role="alert" className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
           {error}
         </section>
       ) : null}
 
       {!loading && successMessage ? (
-        <section className="panel border border-lime-400/30 bg-lime-500/10 p-6 text-sm text-lime-100">
+        <section role="status" className="panel border border-lime-400/30 bg-lime-500/10 p-6 text-sm text-lime-100">
           {successMessage}
         </section>
       ) : null}
@@ -232,10 +232,11 @@ function UserManagementPage() {
 
               <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div className="w-full lg:max-w-xs">
-                  <label className="mb-2 block text-sm text-slate-300">
-                    Change Role
+                  <label htmlFor={`user-${user.id}-role`} className="mb-2 block text-sm text-slate-300">
+                    Change Role <span className="sr-only">for {user.name}</span>
                   </label>
                   <select
+                    id={`user-${user.id}-role`}
                     className="field"
                     value={user?.role || "CUSTOMER"}
                     disabled={updatingUserId === user.id}

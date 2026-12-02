@@ -1,5 +1,13 @@
 # PressGo project status
 
+## Operator setup, recovery and web forms
+
+A fresh installation can create its first admin using `npm run admin:bootstrap` from the backend operator shell. The command creates a new account once, serializes competing invocations and preserves existing customers. Public registration and bootstrap reject passwords exceeding bcrypt's 72-byte input limit. Existing logins retain their previous behavior. Follow DEPLOYMENT.md for secret injection and recovery.
+
+On a new local PostgreSQL database, the isolated bootstrap test passed existing-email, password-hash and concurrent setup checks. Jest passed 24 tests. A PostgreSQL 18 custom-format dump of the isolated booking dataset restored into a new database. All 11 business table counts and maximum IDs, migration checksums, payment totals by status and commission totals matched. This rehearsal used local PostgreSQL. Provider backup retention, credentials and application cutover require staging verification.
+
+Owner profile, service setup and edit forms, admin dispatch, shop editing and per-user role selectors now have associated labels. Chrome verified visible form controls in those workflows, four-role navigation and lost-response checkout against the production web build. To check manually, use the field labels to focus controls in Admin → Deliveries and the owner's service editor, then submit a booking on the disposable environment.
+
 ## Booking retries and public shop details
 
 Web and Flutter customer checkout now reuse a customer-scoped request ID when retrying an unchanged form. The API returns the original order on a replay, rejects a reused key with different details, and records the booking notification once. Clients that omit the key keep their previous contract. The form remembers the key while it remains open. Shop discovery returns the business phone and the owner's display name. Personal owner contact fields remain available to administrators. The API enforces whole units for item-priced services and accepts fractional weights.
