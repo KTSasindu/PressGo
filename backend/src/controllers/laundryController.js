@@ -87,8 +87,6 @@ export const getLaundryShopById = async (req, res) => {
           select: {
             id: true,
             name: true,
-            email: true,
-            phone: true,
           },
         },
         services: true,

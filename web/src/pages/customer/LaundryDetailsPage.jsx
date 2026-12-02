@@ -1,6 +1,6 @@
 import ShopReviews from "../../components/ShopReviews.jsx";
 import { isShopOpenNow } from "../../utils/shopHours.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getUser } from "../../utils/authStorage.js";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../../api/apiClient.js";
@@ -8,6 +8,7 @@ import { getApiErrorMessage } from "../../utils/apiError.js";
 
 function LaundryDetailsPage() {
   const { id } = useParams();
+  const pendingBooking = useRef(null);
   const canBook = getUser()?.role === "CUSTOMER";
   const [laundry, setLaundry] = useState(null);
   const [services, setServices] = useState([]);
@@ -127,7 +128,7 @@ function LaundryDetailsPage() {
       setSubmitError("");
       setSuccessMessage("");
 
-      await apiClient.post("/orders", {
+      const booking = {
         laundryShopId: Number(id),
         pickupAddress,
         pickupDate: new Date(pickupDate).toISOString(),
@@ -135,8 +136,15 @@ function LaundryDetailsPage() {
           serviceId: item.serviceId,
           quantity: item.quantity,
         })),
-      });
-
+      };
+      const signature = JSON.stringify(booking);
+      if (pendingBooking.current?.signature !== signature) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        const requestId = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+        pendingBooking.current = { signature, requestId };
+      }
+      await apiClient.post("/orders", { ...booking, requestId: pendingBooking.current.requestId });
+      pendingBooking.current = null;
       setSelectedItems([]);
       setPickupAddress("");
       setPickupDate("");

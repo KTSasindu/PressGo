@@ -27,11 +27,7 @@ describe("Order routes", () => {
       id: 1,
       status: "ACTIVE",
       ownerId: 4,
-    });
-    mockPrisma.service.findUnique.mockResolvedValue({
-      id: 7,
-      laundryShopId: 1,
-      price: 500,
+      services: [{ id: 7, unitType: "ITEM", price: 500 }],
     });
     mockPrisma.order.create.mockResolvedValue({
       id: 99,

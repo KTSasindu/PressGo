@@ -120,7 +120,7 @@ router.get(
  * /api/laundries/{id}:
  *   get:
  *     summary: Get laundry shop by ID
- *     description: Retrieves a single laundry shop with its owner and service details.
+ *     description: Retrieves a single laundry shop with services, shop contact details and the owner display name.
  *     tags:
  *       - Laundries
  *     parameters:

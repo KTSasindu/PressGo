@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:pressgo_mobile/api.dart';
 import 'package:pressgo_mobile/widgets.dart';
@@ -124,6 +127,7 @@ class _BookingFormState extends State<BookingForm> {
   final quantities = <int, double>{};
   final address = TextEditingController();
   DateTime? pickup;
+  String? lastBooking, requestId;
   @override
   void dispose() {
     address.dispose();
@@ -242,11 +246,25 @@ class _BookingFormState extends State<BookingForm> {
                   if (pickup == null || !pickup!.isAfter(DateTime.now())) {
                     throw const ApiFailure('Choose a future pickup time.');
                   }
-                  final result = await widget.api.post('/orders', {
+                  final booking = {
                     'laundryShopId': widget.shop['id'],
                     'pickupAddress': address.text.trim(),
                     'pickupDate': pickup!.toUtc().toIso8601String(),
                     'items': items,
+                  };
+                  final signature = jsonEncode(booking);
+                  if (lastBooking != signature) {
+                    final random = Random.secure();
+                    requestId = List.generate(
+                      16,
+                      (_) =>
+                          random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+                    ).join();
+                    lastBooking = signature;
+                  }
+                  final result = await widget.api.post('/orders', {
+                    ...booking,
+                    'requestId': requestId,
                   });
                   if (!context.mounted) return;
                   Navigator.pushReplacement(

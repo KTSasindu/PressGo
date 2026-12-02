@@ -53,6 +53,10 @@ const router = express.Router();
  *               pickupAddress:
  *                 type: string
  *                 example: "No 25, Peradeniya Road, Kandy"
+ *               requestId:
+ *                 type: string
+ *                 pattern: '^[0-9a-f]{32}$'
+ *                 description: Optional customer-scoped key. Reuse for retries of the same booking.
  *               pickupDate:
  *                 description: Future pickup time in UTC
  *                 type: string
@@ -66,11 +70,16 @@ const router = express.Router();
  *                       type: integer
  *                       example: 1
  *                     quantity:
- *                       type: integer
+ *                       description: Positive weight in kg or a whole number of items.
+ *                       type: number
  *                       example: 2
  *     responses:
+ *       200:
+ *         description: Previous booking returned for this retry
  *       201:
  *         description: Order created successfully
+ *       409:
+ *         description: Booking request ID already used with different details
  *       400:
  *         description: Validation failed
  *       401:

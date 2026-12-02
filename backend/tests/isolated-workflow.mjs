@@ -71,6 +71,9 @@ try {
   const otherOwner = await createOperator("LAUNDRY_OWNER", "other-owner@example.test");
   const otherDriver = await createOperator("DRIVER", "other-driver@example.test");
   await api.patch(`/api/laundries/${shop.id}`).set(auth(otherOwner.token)).send({ name: "Other shop" }).expect(403);
+  const publicShop = (await api.get(`/api/laundries/${shop.id}`).expect(200)).body.shop;
+  assert.deepEqual(Object.keys(publicShop.owner).sort(), ["id", "name"]);
+  assert.equal(publicShop.phone, "0712345678");
   const pickupDate = new Date(Date.now() + 86400000).toISOString();
   const shopForm = { ownerId: owner.id, name: "Second Test Shop", address: "Test address", phone: "0705555555" };
   await api.post("/api/laundries").set(auth(owner.token)).send(shopForm).expect(403);
@@ -205,6 +208,18 @@ try {
   assert.equal(Boolean(final.deliveryAssignment.pickedUpAt), final.status === "PICKED_UP");
   assert.ok(["CANCELLED", "PICKED_UP"].includes(final.status));
   console.log("Verified profile, multi-shop onboarding, review moderation, refund accounting, cancellation, rejection and driver history");
+  const retryBooking = { ...booking, requestId: randomBytes(16).toString("hex") };
+  const sendBooking = (actor, payload) => api.post("/api/orders").set(auth(actor.token)).send(payload);
+  await sendBooking(customer, { ...booking, items: [{ serviceId: service.id, quantity: 0.5 }] }).expect(400);
+  const retries = await Promise.all([sendBooking(customer, retryBooking), sendBooking(customer, retryBooking)]);
+  assert.deepEqual(retries.map(r => r.status).sort(), [200, 201]);
+  const bookedId = retries[0].body.order.id;
+  assert.equal(retries[1].body.order.id, bookedId);
+  assert.equal(await prisma.notification.count({ where: { userId: owner.id, message: `Order #${bookedId} is awaiting acceptance.` } }), 1);
+  await sendBooking(customer, { ...retryBooking, pickupAddress: "Changed address" }).expect(409);
+  assert.notEqual((await sendBooking(otherCustomer, retryBooking).expect(201)).body.order.id, bookedId);
+  console.log("Verified customer-scoped booking retries, side effects, item quantities and public shop contact fields");
+
   // A restored role must never reactivate an earlier login.
   await roleChange(admin, otherOwner.id, "LAUNDRY_OWNER").expect(200);
   await api.get("/api/auth/me").set(auth(otherOwner.token)).expect(200);

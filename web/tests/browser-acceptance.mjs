@@ -44,11 +44,23 @@ async function bookPickup(page) {
   await page.locator("#pickup-address").fill("Browser acceptance pickup");
   const tomorrow = new Date(Date.now() + 86400000);
   await page.locator("#pickup-date").fill(tomorrow.toISOString().slice(0, 10) + "T15:00");
+  // Lose the response after the API commits, then submit the unchanged form again.
+  let firstOrderId;
+  await page.route("**/api/orders", async route => {
+    const first = await route.fetch();
+    assert.equal(first.status(), 201);
+    firstOrderId = (await first.json()).order.id;
+    await route.abort("connectionreset");
+  }, { times: 1 });
+  const submit = page.getByRole("button", { name: "Place Order" });
+  await submit.click();
+  await page.getByText("Unable to place the order right now.").waitFor();
   const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/orders" && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Place Order" }).click();
+  await submit.click();
   const response = await created;
-  assert.equal(response.status(), 201);
+  assert.equal(response.status(), 200);
   const { order } = await response.json();
+  assert.equal(order.id, firstOrderId);
   await page.goto("/orders/" + order.id);
   await page.getByText("Browser acceptance pickup", { exact: true }).first().waitFor();
 }

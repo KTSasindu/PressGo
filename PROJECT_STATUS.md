@@ -1,5 +1,11 @@
 # PressGo project status
 
+## Booking retries and public shop details
+
+Web and Flutter customer checkout now reuse a customer-scoped request ID when retrying an unchanged form. The API returns the original order on a replay, rejects a reused key with different details, and records the booking notification once. Clients that omit the key keep their previous contract. The form remembers the key while it remains open. Shop discovery returns the business phone and the owner's display name. Personal owner contact fields remain available to administrators. The API enforces whole units for item-priced services and accepts fractional weights.
+
+Prisma validation and generation passed. Eight migrations and the full cross-role test passed on a new PostgreSQL 18 database. Tests covered concurrent submissions, mismatched details, independent customers using the same key and notification counts. Chrome deliberately dropped the first successful booking response and verified the retry returned the same order. All 23 Jest tests, the web production build, Flutter analysis and the customer widget test passed.
+
 ## Account and assignment integrity
 
 Role changes now revoke all earlier logins, including when an administrator later restores the previous role. A repeated request for the same role preserves the current login. Existing accounts and legacy tokens start at version zero. PostgreSQL row locks serialize changes with bookings, shop onboarding and driver dispatch. Two administrators cannot concurrently remove each other's access. An account with open customer work, active deliveries or owned shops retains its operational role. Existing shops currently have no ownership-transfer UI.

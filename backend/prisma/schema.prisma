@@ -95,6 +95,7 @@ model Order {
   id            Int           @id @default(autoincrement())
   customerId    Int
   laundryShopId Int
+  requestId     String?       @db.VarChar(32)
   pickupAddress String
   pickupDate    DateTime
   totalAmount   Decimal       @default(0)
@@ -112,6 +113,7 @@ model Order {
   commission Commission[]
   deliveryAssignment DeliveryAssignment?
 
+  @@unique([customerId, requestId])
 }
 
 model OrderItem {
