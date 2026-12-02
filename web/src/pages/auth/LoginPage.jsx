@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { loginUser } from "../../api/authApi.js";
 import { dashboardPaths, saveAuthData } from "../../utils/authStorage.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 
 function LoginPage() {
+  const { state } = useLocation();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: "",
@@ -45,26 +46,30 @@ function LoginPage() {
         Login to PressGo
       </h1>
       <p className="mt-3 text-sm leading-7 text-slate-300">
-        Access customer, laundry-owner, and admin tools from a single secure
-        platform.
+        Sign in to your PressGo account.
       </p>
 
+      {state?.registered && <p role="status" className="mt-4 text-aqua">Account created. Sign in to book a pickup.</p>}
       <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Email</label>
+          <label htmlFor="login-email" className="mb-2 block text-sm text-slate-300">Email</label>
           <input
+            id="login-email"
+            autoComplete="username"
             name="email"
             type="email"
             className="field"
-            placeholder="admin@pressgo.com"
+            placeholder="you@example.com"
             value={formData.email}
             onChange={handleChange}
             required
           />
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Password</label>
+          <label htmlFor="login-password" className="mb-2 block text-sm text-slate-300">Password</label>
           <input
+            id="login-password"
+            autoComplete="current-password"
             name="password"
             type="password"
             className="field"
@@ -75,7 +80,7 @@ function LoginPage() {
           />
         </div>
         {errorMessage ? (
-          <div className="rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {errorMessage}
           </div>
         ) : null}

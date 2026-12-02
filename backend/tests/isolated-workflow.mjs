@@ -11,7 +11,7 @@ if (process.env.NODE_ENV !== "test" || !url || !new URL(url).pathname.endsWith("
 }
 process.env.DATABASE_URL = url;
 process.env.JWT_SECRET = randomBytes(32).toString("hex");
-const password = randomBytes(18).toString("hex") + "Aa1";
+const password = process.env.PRESSGO_BROWSER_TEST_PASSWORD || randomBytes(18).toString("hex") + "Aa1";
 const { default: prisma } = await import("../src/config/prisma.js");
 const { default: app } = await import("../src/server.js");
 const api = request(app);

@@ -1,10 +1,18 @@
 # PressGo project status
 
+## Web accessibility and deployment checks
+
+The keyboard-accessible navigation drawer restores focus when dismissed. Route changes move focus to main content. The notification panel fits phone screens, supports Escape and returns focus to the bell. Login and registration fields have associated labels, autofill hints and announced feedback. The error boundary can reload the home page. Reduced-motion preferences apply across the web app.
+
+Node 24 passed Prisma validation and 23 Jest tests, including both database readiness outcomes. The web unit test and Vite production build passed. A Vercel-style build accepted the HTTPS API and rejected the HTTP setting. The new Playwright acceptance command passed in Chrome for all four roles at 390 and 1280 pixels, including keyboard focus, notification bounds, authenticated routing and customer booking through to the order detail. Tests used a newly migrated disposable PostgreSQL database.
+
+To repeat, build web against a local test API, export the matching disposable seed password as PRESSGO_BROWSER_TEST_PASSWORD and run `npm --prefix web run test:browser` with Chrome installed. The CI workflow supplies fresh credentials automatically. Deployment now supports explicit proxy CIDRs, a separate Prisma CLI connection and a database readiness probe. Live provider configuration and recovery rehearsal remain open.
+
 ## Flutter customer and driver apps
 
 The Flutter workspace implements customer booking, tracking, reviews and account management plus driver assignments, pickup, external directions and delivery history against the same API as the web app. See [mobile setup](mobile/README.md). Native device acceptance, signed distribution and the iOS build remain open.
 
-Flutter 3.44.0 resolved the workspace lockfile and passed static analysis. Six local tests passed across the shared client and both apps. The driver pickup test caught a refresh callback that returned a Future from setState. It passed after correcting the callback. Android CI builds a debug APK for each app. Local Android and iOS toolchains are incomplete.
+Flutter 3.44.0 resolved the workspace lockfile and passed static analysis. Six local tests passed across the shared client and both apps. The driver pickup test caught a refresh callback that returned a Future from setState. It passed after correcting the callback. Hosted Android CI [built and archived both debug APKs](https://github.com/KTSasindu/PressGo/actions/runs/46742436291). Local Android and iOS toolchains are incomplete.
 
 ## Milestone 2 · Cross-role workflows
 

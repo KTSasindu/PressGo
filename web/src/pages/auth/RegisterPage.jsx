@@ -26,7 +26,7 @@ function RegisterPage() {
 
     try {
       await registerUser(formData);
-      navigate("/login", { replace: true });
+      navigate("/login", { replace: true, state: { registered: true } });
     } catch (error) {
       setErrorMessage(
         getApiErrorMessage(error, "Unable to register right now. Please try again.")
@@ -50,8 +50,10 @@ function RegisterPage() {
 
       <form className="mt-8 grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Full name</label>
+          <label htmlFor="register-name" className="mb-2 block text-sm text-slate-300">Full name</label>
           <input
+            id="register-name"
+            autoComplete="name"
             name="name"
             type="text"
             className="field"
@@ -62,8 +64,10 @@ function RegisterPage() {
           />
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Phone</label>
+          <label htmlFor="register-phone" className="mb-2 block text-sm text-slate-300">Phone</label>
           <input
+            id="register-phone"
+            autoComplete="tel"
             name="phone"
             type="tel"
             className="field"
@@ -74,8 +78,10 @@ function RegisterPage() {
           />
         </div>
         <div className="md:col-span-2">
-          <label className="mb-2 block text-sm text-slate-300">Email</label>
+          <label htmlFor="register-email" className="mb-2 block text-sm text-slate-300">Email</label>
           <input
+            id="register-email"
+            autoComplete="email"
             name="email"
             type="email"
             className="field"
@@ -86,8 +92,10 @@ function RegisterPage() {
           />
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Password</label>
+          <label htmlFor="register-password" className="mb-2 block text-sm text-slate-300">Password</label>
           <input
+            id="register-password"
+            autoComplete="new-password"
             name="password"
             type="password"
             className="field"
@@ -101,7 +109,7 @@ function RegisterPage() {
           />
         </div>
         {errorMessage ? (
-          <div className="md:col-span-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="md:col-span-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {errorMessage}
           </div>
         ) : null}

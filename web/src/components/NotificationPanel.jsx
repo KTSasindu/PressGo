@@ -31,7 +31,7 @@ function NotificationPanel({
   ).length;
 
   return (
-    <div className="absolute right-0 top-full z-30 mt-4 w-[22rem] overflow-hidden rounded-[28px] border border-white/10 bg-slate-950/90 shadow-2xl shadow-slate-950/50 backdrop-blur-2xl">
+    <div role="region" aria-label="Notifications" id="activity-panel" className="absolute right-0 top-full z-30 mt-4 flex max-h-[calc(100dvh-6rem)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-slate-950/90 shadow-2xl shadow-slate-950/50 backdrop-blur-2xl">
       <div className="border-b border-white/10 px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -76,7 +76,7 @@ function NotificationPanel({
         ) : null}
 
         {!loading && error ? (
-          <div className="rounded-3xl border border-red-400/30 bg-red-500/10 px-4 py-6 text-sm text-red-200">
+          <div role="alert" className="rounded-3xl border border-red-400/30 bg-red-500/10 px-4 py-6 text-sm text-red-200">
             {error}
           </div>
         ) : null}
