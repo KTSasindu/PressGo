@@ -21,6 +21,7 @@ describe("Order routes", () => {
 
   // Verifies a customer can create an order when shop and service checks pass.
   it("creates an order successfully", async () => {
+    mockPrisma.$queryRaw = jest.fn().mockResolvedValue([{ id: 21, role: "CUSTOMER", sessionVersion: 0 }]);
     mockPrisma.$transaction = jest.fn(callback => callback(mockPrisma));
     mockPrisma.laundryShop.findUnique.mockResolvedValue({
       id: 1,

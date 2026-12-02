@@ -1,3 +1,4 @@
+import { lockAccounts } from "../queries/lockedAccounts.js";
 import { findOwnerShop } from "../queries/ownerShop.js";
 import prisma from "../config/prisma.js";
 
@@ -11,26 +12,12 @@ export const createLaundryShop = async (req, res) => {
       });
     }
 
-    const owner = await prisma.user.findUnique({
-      where: { id: Number(ownerId) },
+    const shop = await prisma.$transaction(async tx => {
+      const [owner] = await lockAccounts(tx, ownerId);
+      if (owner?.role !== "LAUNDRY_OWNER") return null;
+      return tx.laundryShop.create({ data: { ownerId, name, address, phone, openTime, closeTime } });
     });
-
-    if (!owner || owner.role !== "LAUNDRY_OWNER") {
-      return res.status(400).json({
-        message: "Owner must be a valid LAUNDRY_OWNER user",
-      });
-    }
-
-    const shop = await prisma.laundryShop.create({
-      data: {
-        ownerId: Number(ownerId),
-        name,
-        address,
-        phone,
-        openTime,
-        closeTime,
-      },
-    });
+    if (!shop) return res.status(400).json({ message: "Owner must be a valid LAUNDRY_OWNER user" });
 
     res.status(201).json({
       message: "Laundry shop created successfully",

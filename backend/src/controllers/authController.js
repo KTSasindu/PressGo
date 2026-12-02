@@ -4,7 +4,7 @@ import config from "../config/env.js";
 import prisma from "../config/prisma.js";
 
 const sanitizeUser = (user) => {
-  const { password, ...safeUser } = user;
+  const { password, sessionVersion, ...safeUser } = user;
   return safeUser;
 };
 
@@ -91,6 +91,7 @@ export const loginUser = async (req, res) => {
       {
         id: user.id,
         role: user.role,
+        version: user.sessionVersion,
       },
       config.jwtSecret,
       {

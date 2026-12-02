@@ -1,12 +1,18 @@
 # PressGo project status
 
+## Account and assignment integrity
+
+Role changes now revoke all earlier logins, including when an administrator later restores the previous role. A repeated request for the same role preserves the current login. Existing accounts and legacy tokens start at version zero. PostgreSQL row locks serialize changes with bookings, shop onboarding and driver dispatch. Two administrators cannot concurrently remove each other's access. An account with open customer work, active deliveries or owned shops retains its operational role. Existing shops currently have no ownership-transfer UI.
+
+Prisma validate, generate and migrate deploy passed on PostgreSQL 18. Upgrading a populated six-migration test database retained all four accounts at version zero and migrate diff returned no schema differences. All 23 Jest tests and the expanded isolated workflow passed, including dispatch racing a role change and mutually competing administrator updates. Run `node tests/isolated-workflow.mjs` from backend with NODE_ENV=test and PRESSGO_TEST_DATABASE_URL targeting a newly migrated empty database ending in _test. To check manually, dispatch a driver and attempt a role change in Admin → Users. After delivery, change and restore the role and confirm the old login requires sign-in again.
+
 ## Web accessibility and deployment checks
 
 The keyboard-accessible navigation drawer restores focus when dismissed. Route changes move focus to main content. The notification panel fits phone screens, supports Escape and returns focus to the bell. Login and registration fields have associated labels, autofill hints and announced feedback. The error boundary can reload the home page. Reduced-motion preferences apply across the web app.
 
 Node 24 passed Prisma validation and 23 Jest tests, including both database readiness outcomes. The web unit test and Vite production build passed. A Vercel-style build accepted the HTTPS API and rejected the HTTP setting. The new Playwright acceptance command passed in Chrome for all four roles at 390 and 1280 pixels, including keyboard focus, notification bounds, authenticated routing and customer booking through to the order detail. Tests used a newly migrated disposable PostgreSQL database.
 
-To repeat, build web against a local test API, export the matching disposable seed password as PRESSGO_BROWSER_TEST_PASSWORD and run `npm --prefix web run test:browser` with Chrome installed. The CI workflow supplies fresh credentials automatically. Deployment now supports explicit proxy CIDRs, a separate Prisma CLI connection and a database readiness probe. Live provider configuration and recovery rehearsal remain open.
+To repeat, build web against a local test API, export the matching disposable seed password as PRESSGO_BROWSER_TEST_PASSWORD and run `npm --prefix web run test:browser` with Chrome installed. The [hosted browser, Docker and migration checks](https://github.com/KTSasindu/PressGo/actions/runs/46813241448) passed using fresh credentials. Deployment now supports explicit proxy CIDRs, a separate Prisma CLI connection and a database readiness probe. Live provider configuration and recovery rehearsal remain open.
 
 ## Flutter customer and driver apps
 

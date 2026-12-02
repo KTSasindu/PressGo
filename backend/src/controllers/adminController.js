@@ -1,3 +1,4 @@
+import { lockAccounts } from "../queries/lockedAccounts.js";
 import prisma from "../config/prisma.js";
 
 const userSelect = {
@@ -153,80 +154,63 @@ export const getUserById = async (req, res) => {
   }
 };
 
-export const updateUserRole = async (req, res) => {
+async function roleChangeConflict(tx, user) {
+  if (user.role === "LAUNDRY_OWNER" && await tx.laundryShop.count({ where: { ownerId: user.id } })) {
+    return "This user still owns a laundry shop.";
+  }
+  const closed = ["COMPLETED", "CANCELLED", "REJECTED"];
+  if (user.role === "CUSTOMER" && await tx.order.count({ where: { customerId: user.id, status: { notIn: closed } } })) {
+    return "Complete or cancel this customer's open orders before changing their role.";
+  }
+  if (user.role === "DRIVER" && await tx.deliveryAssignment.count({
+    where: { driverId: user.id, deliveredAt: null, order: { status: { notIn: ["DELIVERED", ...closed] } } },
+  })) {
+    return "This driver has active deliveries. Finish them before changing their role.";
+  }
+}
+
+async function changeAccount(req, res, remove) {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ message: "Invalid user ID" });
+  if (id === req.user.id && (remove || req.body.role !== "ADMIN")) {
+    return res.status(400).json({ message: remove ? "You cannot delete your own account" : "You cannot remove your own administrator role" });
+  }
   try {
-    const { id } = req.params;
-    const { role } = req.body;
+    const result = await prisma.$transaction(async tx => {
+      const accounts = await lockAccounts(tx, req.user.id, id);
+      const actor = accounts.find(row => row.id === req.user.id);
+      if (actor?.role !== "ADMIN" || actor.sessionVersion !== req.user.sessionVersion) {
+        return { status: 401, message: "Please sign in again" };
+      }
+      const target = accounts.find(row => row.id === id);
+      if (!target) return { status: 404, message: "User not found" };
+      if (remove) {
+        await tx.user.delete({ where: { id } });
+        return { message: "User deleted successfully" };
+      }
 
-    const user = await prisma.user.findUnique({
-      where: { id: Number(id) },
-      select: userSelect,
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
+      const role = req.body.role;
+      if (role === target.role) {
+        const user = await tx.user.findUniqueOrThrow({ where: { id }, select: userSelect });
+        return { message: "User role is unchanged", user };
+      }
+      const conflict = await roleChangeConflict(tx, target);
+      if (conflict) return { status: 409, message: conflict };
+      const user = await tx.user.update({
+        where: { id }, data: { role, sessionVersion: { increment: 1 } }, select: userSelect,
       });
-    }
-
-    if (req.user.id === user.id && role !== "ADMIN") {
-      return res.status(400).json({ message: "You cannot remove your own administrator role" });
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { id: Number(id) },
-      data: { role },
-      select: userSelect,
+      return { message: "User role updated successfully", user };
     });
-
-    res.json({
-      message: "User role updated successfully",
-      user: updatedUser,
-    });
+    const { status = 200, ...body } = result;
+    res.status(status).json(body);
   } catch (error) {
-    console.error("Update user role error:", error.code ?? error.name);
+    if (["P2003", "P2014"].includes(error.code)) {
+      return res.status(400).json({ message: "User cannot be deleted because related records exist" });
+    }
+    console.error("Account update failed", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
-};
+}
 
-export const deleteUser = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const userId = Number(id);
-
-    if (req.user.id === userId) {
-      return res.status(400).json({
-        message: "You cannot delete your own account",
-      });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: userSelect,
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    await prisma.user.delete({
-      where: { id: userId },
-    });
-
-    res.json({
-      message: "User deleted successfully",
-    });
-  } catch (error) {
-    console.error("Delete user error:", error.code ?? error.name);
-
-    if (error?.code === "P2003" || error?.code === "P2014") {
-      return res.status(400).json({
-        message: "User cannot be deleted because related records exist",
-      });
-    }
-
-    res.status(500).json({ message: "Server error" });
-  }
-};
+export const updateUserRole = (req, res) => changeAccount(req, res, false);
+export const deleteUser = (req, res) => changeAccount(req, res, true);

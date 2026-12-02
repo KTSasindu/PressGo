@@ -1,3 +1,4 @@
+import { lockAccounts } from "../queries/lockedAccounts.js";
 import prisma from "../config/prisma.js";
 
 export const assignDriver = async (req, res) => {
@@ -27,34 +28,27 @@ export const assignDriver = async (req, res) => {
       });
     }
 
-    const driver = await prisma.user.findUnique({
-      where: { id: Number(driverId) },
-    });
-
-    if (!driver || driver.role !== "DRIVER") {
-      return res.status(400).json({
-        message: "Selected user must be a valid DRIVER",
-      });
-    }
-
     if (!["ACCEPTED_BY_LAUNDRY", "PICKED_UP", "WASHING", "READY_FOR_DELIVERY"].includes(order.status)) {
       return res.status(409).json({ message: "Order is not eligible for dispatch" });
     }
-    const [updated] = await prisma.$transaction([
-      prisma.order.update({
+    const assignment = await prisma.$transaction(async tx => {
+      const [driver] = await lockAccounts(tx, driverId);
+      if (driver?.role !== "DRIVER") return null;
+      const updated = await tx.order.update({
         where: { id: order.id, status: order.status, deliveryAssignment: null },
-        data: { status: order.status, deliveryAssignment: { create: { driverId: driver.id, pickupNote, deliveryNote } } },
+        data: { status: order.status, deliveryAssignment: { create: { driverId, pickupNote, deliveryNote } } },
         include: { deliveryAssignment: { include: {
           order: true,
           driver: { select: { id: true, name: true, email: true, phone: true, role: true } },
         } } },
-      }),
-      prisma.notification.createMany({ data: [
-        { userId: driver.id, title: "New Delivery Assigned", message: `You have been assigned order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
+      });
+      await tx.notification.createMany({ data: [
+        { userId: driverId, title: "New Delivery Assigned", message: `You have been assigned order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
         { userId: order.customerId, title: "Driver Assigned", message: `A driver has been assigned to order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
-      ] }),
-    ]);
-    const assignment = updated.deliveryAssignment;
+      ] });
+      return updated.deliveryAssignment;
+    });
+    if (!assignment) return res.status(400).json({ message: "Selected user must be a valid DRIVER" });
 
     res.status(201).json({
       message: "Driver assigned successfully",

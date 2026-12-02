@@ -47,6 +47,7 @@ model User {
   name      String
   email     String   @unique
   phone     String?
+  sessionVersion Int @default(0)
   password  String
   role      Role     @default(CUSTOMER)
   createdAt DateTime @default(now())

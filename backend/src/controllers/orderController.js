@@ -1,3 +1,4 @@
+import { lockAccounts } from "../queries/lockedAccounts.js";
 import { findOwnerShop } from "../queries/ownerShop.js";
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma.js";
@@ -48,6 +49,8 @@ export const createOrder = async (req, res) => {
     }
 
     const order = await prisma.$transaction(async tx => {
+      const [customer] = await lockAccounts(tx, req.user.id);
+      if (customer?.role !== "CUSTOMER" || customer.sessionVersion !== req.user.sessionVersion) return null;
       const created = await tx.order.create({
         data: {
           customerId: req.user.id,
@@ -76,6 +79,7 @@ export const createOrder = async (req, res) => {
       return created;
     });
 
+    if (!order) return res.status(401).json({ message: "Please sign in again" });
     res.status(201).json({
       message: "Order created successfully",
       order,

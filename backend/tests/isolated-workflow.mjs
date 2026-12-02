@@ -101,6 +101,11 @@ try {
   await api.post("/api/deliveries/assign").set(auth(owner.token)).send(assign).expect(403);
   const { body: { assignment } } = await api.post("/api/deliveries/assign").set(auth(admin.token)).send(assign).expect(201);
   assert.equal(assignment.deliveryNote, assign.deliveryNote);
+  const roleChange = (actor, accountId, role) => api.patch(`/api/admin/users/${accountId}/role`)
+    .set(auth(actor.token)).send({ role });
+  await roleChange(admin, owner.id, "CUSTOMER").expect(409);
+  await roleChange(admin, driver.id, "CUSTOMER").expect(409);
+  await roleChange(admin, customer.id, "DRIVER").expect(409);
   const delivery = suffix => api.patch(`/api/deliveries/${assignment.id}/${suffix}`).set(auth(driver.token)).send({});
   await api.patch(`/api/deliveries/${assignment.id}/picked-up`).set(auth(otherDriver.token)).send({}).expect(403);
   await delivery("delivered").expect(409);
@@ -200,9 +205,32 @@ try {
   assert.equal(Boolean(final.deliveryAssignment.pickedUpAt), final.status === "PICKED_UP");
   assert.ok(["CANCELLED", "PICKED_UP"].includes(final.status));
   console.log("Verified profile, multi-shop onboarding, review moderation, refund accounting, cancellation, rejection and driver history");
-  await api.patch(`/api/admin/users/${customer.id}/role`).set(auth(admin.token)).send({ role: "DRIVER" }).expect(200);
-  await api.get("/api/orders/my-orders").set(auth(customer.token)).expect(401);
-  console.log("Verified four-role order, payment, commission, notification, ownership and stale-session checks");
+  // A restored role must never reactivate an earlier login.
+  await roleChange(admin, otherOwner.id, "LAUNDRY_OWNER").expect(200);
+  await api.get("/api/auth/me").set(auth(otherOwner.token)).expect(200);
+  await roleChange(admin, otherOwner.id, "CUSTOMER").expect(200);
+  await roleChange(admin, otherOwner.id, "LAUNDRY_OWNER").expect(200);
+  await api.get("/api/auth/me").set(auth(otherOwner.token)).expect(401);
+  const restored = await login("other-owner@example.test");
+  await api.get("/api/auth/me").set(auth(restored.token)).expect(200);
+
+  const { body: { order: dispatchOrder } } = await place();
+  await change(dispatchOrder.id, owner.token, "ACCEPTED_BY_LAUNDRY").expect(200);
+  const [dispatchAttempt, roleAttempt] = await Promise.all([
+    api.post("/api/deliveries/assign").set(auth(admin.token)).send({ orderId: dispatchOrder.id, driverId: otherDriver.id }),
+    roleChange(admin, otherDriver.id, "CUSTOMER"),
+  ]);
+  assert.ok((dispatchAttempt.status === 201 && roleAttempt.status === 409) ||
+    (dispatchAttempt.status === 400 && roleAttempt.status === 200));
+  const savedDriver = await prisma.user.findUniqueOrThrow({ where: { id: otherDriver.id }, select: { role: true } });
+  assert.equal(Boolean(await prisma.deliveryAssignment.findUnique({ where: { orderId: dispatchOrder.id } })), savedDriver.role === "DRIVER");
+
+  const a = await createOperator("ADMIN", "admin-a@example.test");
+  const b = await createOperator("ADMIN", "admin-b@example.test");
+  const demotions = await Promise.all([roleChange(a, b.id, "CUSTOMER"), roleChange(b, a.id, "CUSTOMER")]);
+  assert.deepEqual(demotions.map(r => r.status).sort(), [200, 401]);
+  assert.equal(await prisma.user.count({ where: { id: { in: [a.id, b.id] }, role: "ADMIN" } }), 1);
+  console.log("Verified idempotent role changes, session revocation, work ownership and competing account updates");
 } finally {
   await prisma.$disconnect();
 }
