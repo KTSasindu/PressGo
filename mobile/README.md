@@ -23,3 +23,5 @@ Debug builds use the Android emulator host alias or the iOS simulator loopback a
 ## Verification and distribution
 
 Run `flutter analyze --no-pub` from mobile and `flutter test --no-pub` inside each of pressgo_mobile, customer_app and driver_app. Android CI builds debug APKs for emulator testing. Verify booking, dispatch, notifications, external directions and persisted login on devices before distribution. Native release signing, iOS provisioning and store distribution require the project owner's accounts. No signing material belongs in Git.
+
+The iOS acceptance workflow starts an isolated PostgreSQL instance and the API on a public-repository macOS runner. Customer and driver tests sign in with disposable fixtures and use platform secure storage. To run either locally, start a seeded disposable API on port 5050, export its password as FIXTURE_PASSWORD and run `flutter test integration_test/session_test.dart -d <simulator-id> --dart-define="FIXTURE_PASSWORD=$FIXTURE_PASSWORD"` from the app directory. Use a test simulator with fresh app data.

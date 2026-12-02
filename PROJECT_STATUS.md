@@ -18,7 +18,7 @@ To repeat, build web against a local test API, export the matching disposable se
 
 The Flutter workspace implements customer booking, tracking, reviews and account management plus driver assignments, pickup, external directions and delivery history against the same API as the web app. See [mobile setup](mobile/README.md). Native device acceptance, signed distribution and the iOS build remain open.
 
-Flutter 3.44.0 resolved the workspace lockfile and passed static analysis. Six local tests passed across the shared client and both apps. The driver pickup test caught a refresh callback that returned a Future from setState. It passed after correcting the callback. Hosted Android CI [built and archived both debug APKs](https://github.com/KTSasindu/PressGo/actions/runs/46742436291). Local Android and iOS toolchains are incomplete.
+Flutter 3.44.0 resolved the workspace lockfile and passed static analysis. Six local tests passed across the shared client and both apps. The driver pickup test caught a refresh callback that returned a Future from setState. It passed after correcting the callback. Hosted Android CI [built and archived both debug APKs](https://github.com/KTSasindu/PressGo/actions/runs/46742436291). Local Android and iOS toolchains are incomplete. Added iPhone simulator tests for customer session restoration, paid order details, driver sign-in and delivery history. The updated mobile workspace passed Flutter static analysis. Hosted iOS results are tracked separately.
 
 ## Milestone 2 · Cross-role workflows
 

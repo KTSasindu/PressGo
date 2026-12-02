@@ -124,7 +124,13 @@ class PressGoApi extends ChangeNotifier {
 
   Future<void> restore() async {
     _token = await storage.read(key: _storageKey);
-    if (_token == null) return;
+    if (_token == null) {
+      if (user != null) {
+        user = null;
+        notifyListeners();
+      }
+      return;
+    }
     try {
       final data = await get('/auth/me');
       if (data['user']['role'] != role) {
