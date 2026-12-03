@@ -1,0 +1,8 @@
+name: pressgo_workspace
+publish_to: none
+environment:
+  sdk: ^3.12.0
+workspace:
+  - customer_app
+  - driver_app
+  - pressgo_mobile

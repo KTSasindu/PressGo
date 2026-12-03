@@ -45,8 +45,9 @@ enum PaymentStatus {
 model User {
   id        Int      @id @default(autoincrement())
   name      String
-  email     String   @unique
+  email     String   @unique @db.Citext
   phone     String?
+  sessionVersion Int @default(0)
   password  String
   role      Role     @default(CUSTOMER)
   createdAt DateTime @default(now())
@@ -83,6 +84,7 @@ model Service {
   price         Decimal
   unitType      ServiceUnit
   estimatedTime String?
+  isActive      Boolean     @default(true)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
@@ -94,6 +96,7 @@ model Order {
   id            Int           @id @default(autoincrement())
   customerId    Int
   laundryShopId Int
+  requestId     String?       @db.VarChar(32)
   pickupAddress String
   pickupDate    DateTime
   totalAmount   Decimal       @default(0)
@@ -111,12 +114,14 @@ model Order {
   commission Commission[]
   deliveryAssignment DeliveryAssignment?
 
+  @@unique([customerId, requestId])
 }
 
 model OrderItem {
   id        Int     @id @default(autoincrement())
   orderId   Int
   serviceId Int
+  serviceSnapshot Json?
   quantity  Decimal
   price     Decimal
 
@@ -139,6 +144,7 @@ model Review {
   id        Int      @id @default(autoincrement())
   orderId   Int      @unique
   rating    Int
+  isHidden  Boolean  @default(false)
   comment   String?
   createdAt DateTime @default(now())
 

@@ -3,7 +3,7 @@ import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 
-const deliveryFilters = ["All", "Pending Pickup", "In Transit", "Delivered"];
+const deliveryFilters = ["All", "Pending Pickup", "In Transit", "Delivered", "Cancelled"];
 
 const statusStyles = {
   PENDING: "border-amber-400/30 bg-amber-500/10 text-amber-200",
@@ -26,7 +26,8 @@ const formatDate = (value) =>
     : "Not yet";
 
 const getDeliveryState = (delivery) => {
-  if (delivery?.deliveredAt) {
+  if (["CANCELLED", "REJECTED"].includes(delivery?.order?.status)) return "Cancelled";
+  if (delivery?.deliveredAt || ["DELIVERED", "COMPLETED"].includes(delivery?.order?.status)) {
     return "Delivered";
   }
 
@@ -62,8 +63,8 @@ function DeliveryManagementPage() {
       const [deliveriesResponse, usersResponse, ordersResponse] =
         await Promise.all([
           apiClient.get("/deliveries/admin/all"),
-          apiClient.get("/admin/users"),
-          apiClient.get("/orders/admin/all"),
+          apiClient.get("/admin/users", { params: { role: "DRIVER" } }),
+          apiClient.get("/orders/admin/all", { params: { dispatchable: true } }),
         ]);
 
       const nextDeliveries = deliveriesResponse.data?.deliveries || [];
@@ -71,7 +72,7 @@ function DeliveryManagementPage() {
       const nextOrders = ordersResponse.data?.orders || [];
 
       setDeliveries(nextDeliveries);
-      setDrivers(nextUsers.filter((user) => user?.role === "DRIVER"));
+      setDrivers(nextUsers);
       setOrders(nextOrders);
     } catch (fetchError) {
       setError(getApiErrorMessage(fetchError, "Unable to load delivery dispatch records right now."));
@@ -221,17 +222,18 @@ function DeliveryManagementPage() {
           </div>
 
           {successMessage ? (
-            <div className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
+            <div role="status" className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
               {successMessage}
             </div>
           ) : null}
 
           <form className="mt-6 space-y-4" onSubmit={handleAssignDriver}>
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="dispatch-orderId" className="mb-2 block text-sm text-slate-300">
                 Order
               </label>
               <select
+                id="dispatch-orderId"
                 name="orderId"
                 className="field"
                 value={assignmentForm.orderId}
@@ -250,10 +252,11 @@ function DeliveryManagementPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="dispatch-driverId" className="mb-2 block text-sm text-slate-300">
                 Driver
               </label>
               <select
+                id="dispatch-driverId"
                 name="driverId"
                 className="field"
                 value={assignmentForm.driverId}
@@ -271,10 +274,11 @@ function DeliveryManagementPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="dispatch-pickupNote" className="mb-2 block text-sm text-slate-300">
                 Pickup Note
               </label>
               <textarea
+                id="dispatch-pickupNote"
                 name="pickupNote"
                 rows="3"
                 className="field resize-none"
@@ -286,10 +290,11 @@ function DeliveryManagementPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="dispatch-deliveryNote" className="mb-2 block text-sm text-slate-300">
                 Delivery Note
               </label>
               <textarea
+                id="dispatch-deliveryNote"
                 name="deliveryNote"
                 rows="3"
                 className="field resize-none"
@@ -360,7 +365,7 @@ function DeliveryManagementPage() {
       ) : null}
 
       {!loading && error ? (
-        <section className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
+        <section role="alert" className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
           {error}
         </section>
       ) : null}

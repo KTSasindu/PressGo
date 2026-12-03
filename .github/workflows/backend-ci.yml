@@ -38,5 +38,14 @@ jobs:
           docker compose up -d --build
           docker compose exec -T backend ./node_modules/.bin/prisma migrate deploy
           curl --fail --retry 10 --retry-connrefused http://localhost:5050/
+          curl --fail http://localhost:5050/health/ready
           curl --fail http://localhost:5050/api/laundries/active
-          docker compose exec -T -e NODE_ENV=test backend sh -c 'PRESSGO_TEST_DATABASE_URL="$DATABASE_URL" node tests/isolated-workflow.mjs'
+          export PRESSGO_BROWSER_TEST_PASSWORD="$(openssl rand -hex 24)Aa1"
+          docker compose exec -T -e PRESSGO_BROWSER_TEST_PASSWORD -e NODE_ENV=test backend sh -c 'PRESSGO_TEST_DATABASE_URL="$DATABASE_URL" node tests/isolated-workflow.mjs'
+          npm --prefix web run test:browser
+          docker compose exec -T postgres createdb -U pressgo_user bootstrap_test
+          docker compose exec -T -e NODE_ENV=test backend sh -c '
+            export DATABASE_URL="${DATABASE_URL%/*}/bootstrap_test"
+            ./node_modules/.bin/prisma migrate deploy &&
+            PRESSGO_TEST_DATABASE_URL="$DATABASE_URL" node tests/isolated-admin-bootstrap.mjs
+          '

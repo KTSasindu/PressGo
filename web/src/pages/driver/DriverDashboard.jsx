@@ -1,5 +1,6 @@
 import { pollWhileVisible } from "../../utils/polling.js";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
@@ -21,7 +22,8 @@ const statusStyles = {
 };
 
 const getDeliveryState = (delivery) => {
-  if (delivery?.deliveredAt) {
+  if (["CANCELLED", "REJECTED"].includes(delivery?.order?.status)) return "Cancelled";
+  if (delivery?.deliveredAt || ["DELIVERED", "COMPLETED"].includes(delivery?.order?.status)) {
     return "Delivered";
   }
 
@@ -34,7 +36,7 @@ const getDeliveryState = (delivery) => {
 
 const filterOptions = ["All", "Pending Pickup", "In Delivery", "Delivered"];
 
-function DriverDashboard() {
+function DriverDashboard({ history = false }) {
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -154,6 +156,8 @@ function DriverDashboard() {
     return deliveries.filter((delivery) => {
       const order = delivery?.order;
       const deliveryState = getDeliveryState(delivery);
+      const finished = ["Delivered", "Cancelled"].includes(deliveryState);
+      if (finished !== history) return false;
       const matchesFilter =
         activeFilter === "All" || activeFilter === deliveryState;
 
@@ -171,7 +175,7 @@ function DriverDashboard() {
         order?.laundryShop?.name?.toLowerCase().includes(normalizedSearch)
       );
     });
-  }, [activeFilter, deliveries, searchTerm]);
+  }, [activeFilter, deliveries, searchTerm, history]);
 
   const totalDeliveries = deliveries.length;
   const pendingPickup = deliveries.filter(
@@ -195,11 +199,12 @@ function DriverDashboard() {
     <div className="space-y-8">
       <PageHero
         eyebrow="Driver"
-        title="Handle assigned pickups and deliveries with confidence."
-        description="Review each delivery assignment, keep customers moving, and update pickup and delivery progress from one focused driver dashboard."
+        title={history ? "Delivery history" : "Assigned pickups and deliveries"}
+        actions={<Link className="btn-secondary" to={history ? "/driver/dashboard" : "/driver/history"}>{history ? "Active assignments" : "Delivery history"}</Link>}
+        description={history ? "Completed deliveries and cancelled assignments." : "Collect and deliver your active assignments."}
       />
 
-      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+      {!history && <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card) => (
           <div key={card.label} className="panel p-6">
             <p className="text-sm text-slate-400">{card.label}</p>
@@ -211,12 +216,12 @@ function DriverDashboard() {
             </p>
           </div>
         ))}
-      </section>
+      </section>}
 
       <section className="panel p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-3">
-            {filterOptions.map((filterOption) => (
+            {(history ? ["All", "Delivered", "Cancelled"] : filterOptions.filter(option => option !== "Delivered")).map((filterOption) => (
               <button
                 key={filterOption}
                 type="button"
@@ -280,8 +285,7 @@ function DriverDashboard() {
           <div className="text-3xl">🚚</div>
           <p className="mt-3 font-medium text-white">No deliveries right now</p>
           <p className="mt-2">
-            New pickup and delivery assignments will appear here as soon as
-            they are dispatched.
+            {history ? "Finished assignments matching your filters appear here." : "New assignments appear here after dispatch."}
           </p>
         </section>
       ) : null}

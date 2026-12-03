@@ -86,6 +86,14 @@ router.get(
  *       - Admin
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: role
+ *         required: false
+ *         description: Return only users with this role.
+ *         schema:
+ *           type: string
+ *           enum: [CUSTOMER, LAUNDRY_OWNER, DRIVER, ADMIN]
  *     responses:
  *       200:
  *         description: Users fetched successfully
@@ -143,7 +151,7 @@ router.get(
  * /api/admin/users/{id}/role:
  *   patch:
  *     summary: Update user role
- *     description: Admin-only endpoint for updating a user's role.
+ *     description: An administrator may change eligible accounts. Owned shops, open customer orders and active driver assignments block a change. Changing roles revokes previous sessions.
  *     tags:
  *       - Admin
  *     security:
@@ -181,6 +189,8 @@ router.get(
  *         description: Forbidden
  *       404:
  *         description: User not found
+ *       409:
+ *         description: The account has active responsibilities
  *       500:
  *         description: Server error
  */

@@ -21,14 +21,13 @@ describe("Order routes", () => {
 
   // Verifies a customer can create an order when shop and service checks pass.
   it("creates an order successfully", async () => {
+    mockPrisma.$queryRaw = jest.fn().mockResolvedValue([{ id: 21, role: "CUSTOMER", sessionVersion: 0 }]);
+    mockPrisma.$transaction = jest.fn(callback => callback(mockPrisma));
     mockPrisma.laundryShop.findUnique.mockResolvedValue({
       id: 1,
       status: "ACTIVE",
-    });
-    mockPrisma.service.findUnique.mockResolvedValue({
-      id: 7,
-      laundryShopId: 1,
-      price: 500,
+      ownerId: 4,
+      services: [{ id: 7, unitType: "ITEM", price: 500 }],
     });
     mockPrisma.order.create.mockResolvedValue({
       id: 99,
@@ -47,13 +46,14 @@ describe("Order routes", () => {
       .send({
         laundryShopId: 1,
         pickupAddress: "No 25, Peradeniya Road, Kandy",
-        pickupDate: "2026-06-20T10:00:00.000Z",
+        pickupDate: new Date(Date.now() + 86400000).toISOString(),
         items: [{ serviceId: 7, quantity: 2 }],
       });
 
     expect(response.status).toBe(201);
     expect(response.body.message).toBe("Order created successfully");
     expect(response.body.order.id).toBe(99);
+    expect(mockPrisma.notification.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 4 }) });
   });
 
   // Ensures validation stops malformed order payloads before controller logic.

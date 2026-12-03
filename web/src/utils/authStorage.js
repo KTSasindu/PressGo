@@ -27,6 +27,8 @@ export const saveAuthData = (token, user) => {
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 
+export const getStoredUser = () => localStorage.getItem(USER_KEY);
+
 export const getUser = () => {
   const rawUser = localStorage.getItem(USER_KEY);
 

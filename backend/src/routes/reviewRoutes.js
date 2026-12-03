@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  setReviewVisibility,
   createReview,
   getShopReviews,
   getAllReviews,
@@ -8,7 +9,7 @@ import {
 import authMiddleware from "../middlewares/authMiddleware.js";
 import { allowRoles } from "../middlewares/roleMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
-import { createReviewSchema } from "../validations/reviewValidation.js";
+import { createReviewSchema, reviewVisibilitySchema } from "../validations/reviewValidation.js";
 
 const router = express.Router();
 
@@ -122,4 +123,25 @@ router.get(
   getAllReviews
 );
 
+/**
+ * @swagger
+ * /api/reviews/{id}/visibility:
+ *   patch:
+ *     summary: Hide or restore a public review
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [isHidden]
+ *             properties:
+ *               isHidden: { type: boolean }
+ *     responses:
+ *       200: { description: Updated review }
+ */
+router.patch("/:id/visibility", authMiddleware, allowRoles("ADMIN"), validate(reviewVisibilitySchema), setReviewVisibility);
 export default router;

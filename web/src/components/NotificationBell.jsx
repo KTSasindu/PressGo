@@ -12,6 +12,7 @@ function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [markingAllAsRead, setMarkingAllAsRead] = useState(false);
+  const triggerRef = useRef(null);
   const containerRef = useRef(null);
   const authenticated = isAuthenticated();
 
@@ -70,9 +71,16 @@ function NotificationBell() {
       }
     };
 
+    const onEscape = (event) => {
+      if (event.key !== "Escape") return;
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("keydown", onEscape);
     document.addEventListener("mousedown", handleClickOutside);
 
     return () => {
+      document.removeEventListener("keydown", onEscape);
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen]);
@@ -153,6 +161,8 @@ function NotificationBell() {
         type="button"
         onClick={() => setIsOpen((currentValue) => !currentValue)}
         className="relative inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-lg text-white transition hover:border-aqua/40 hover:bg-white/10"
+        ref={triggerRef}
+        aria-controls={isOpen ? "activity-panel" : undefined}
         aria-label="Toggle notifications"
         aria-expanded={isOpen}
       >

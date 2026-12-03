@@ -4,6 +4,7 @@ import {
   getAllLaundryShops,
   getActiveLaundryShops,
   getLaundryShopById,
+  getOwnerShops,
   getMyLaundryShop,
   updateLaundryShop,
   deleteLaundryShop,
@@ -71,6 +72,17 @@ router.get(
 
 /**
  * @swagger
+ * /api/laundries/owner/shops:
+ *   get:
+ *     summary: List IDs and names of shops owned by the signed-in owner
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Owned shops in ID order }
+ */
+router.get("/owner/shops", authMiddleware, allowRoles("LAUNDRY_OWNER"), getOwnerShops);
+
+/**
+ * @swagger
  * /api/laundries/owner/my-shop:
  *   get:
  *     summary: Get laundry owner's shop
@@ -79,6 +91,11 @@ router.get(
  *       - Laundries
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: shopId
+ *         schema: { type: integer, minimum: 1 }
+ *         description: Owned shop ID. Defaults to the first owned shop.
  *     responses:
  *       200:
  *         description: Laundry shop fetched successfully
@@ -103,7 +120,7 @@ router.get(
  * /api/laundries/{id}:
  *   get:
  *     summary: Get laundry shop by ID
- *     description: Retrieves a single laundry shop with its owner and service details.
+ *     description: Retrieves a single laundry shop with services, shop contact details and the owner display name.
  *     tags:
  *       - Laundries
  *     parameters:

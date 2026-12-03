@@ -1,3 +1,5 @@
+import { lockAccounts } from "../queries/lockedAccounts.js";
+import { findOwnerShop } from "../queries/ownerShop.js";
 import prisma from "../config/prisma.js";
 
 export const createLaundryShop = async (req, res) => {
@@ -10,26 +12,12 @@ export const createLaundryShop = async (req, res) => {
       });
     }
 
-    const owner = await prisma.user.findUnique({
-      where: { id: Number(ownerId) },
+    const shop = await prisma.$transaction(async tx => {
+      const [owner] = await lockAccounts(tx, ownerId);
+      if (owner?.role !== "LAUNDRY_OWNER") return null;
+      return tx.laundryShop.create({ data: { ownerId, name, address, phone, openTime, closeTime } });
     });
-
-    if (!owner || owner.role !== "LAUNDRY_OWNER") {
-      return res.status(400).json({
-        message: "Owner must be a valid LAUNDRY_OWNER user",
-      });
-    }
-
-    const shop = await prisma.laundryShop.create({
-      data: {
-        ownerId: Number(ownerId),
-        name,
-        address,
-        phone,
-        openTime,
-        closeTime,
-      },
-    });
+    if (!shop) return res.status(400).json({ message: "Owner must be a valid LAUNDRY_OWNER user" });
 
     res.status(201).json({
       message: "Laundry shop created successfully",
@@ -74,7 +62,7 @@ export const getActiveLaundryShops = async (req, res) => {
         status: "ACTIVE",
       },
       include: {
-        services: true,
+        services: { where: { isActive: true } },
       },
       orderBy: {
         createdAt: "desc",
@@ -92,18 +80,17 @@ export const getLaundryShopById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const shop = await prisma.laundryShop.findUnique({
-      where: { id: Number(id) },
+    // Public shop page: deactivated shops and retired services are hidden.
+    const shop = await prisma.laundryShop.findFirst({
+      where: { id: Number(id), status: "ACTIVE" },
       include: {
         owner: {
           select: {
             id: true,
             name: true,
-            email: true,
-            phone: true,
           },
         },
-        services: true,
+        services: { where: { isActive: true } },
       },
     });
 
@@ -120,17 +107,16 @@ export const getLaundryShopById = async (req, res) => {
   }
 };
 
+export const getOwnerShops = async (req, res) => {
+  const shops = await prisma.laundryShop.findMany({
+    where: { ownerId: req.user.id }, select: { id: true, name: true }, orderBy: { id: "asc" },
+  });
+  res.json({ shops });
+};
+
 export const getMyLaundryShop = async (req, res) => {
   try {
-    const shop = await prisma.laundryShop.findFirst({
-      where: {
-        ownerId: req.user.id,
-      },
-      include: {
-        services: true,
-        orders: true,
-      },
-    });
+    const shop = await findOwnerShop(req, { services: { orderBy: { createdAt: "desc" } }, orders: true });
 
     if (!shop) {
       return res.status(404).json({

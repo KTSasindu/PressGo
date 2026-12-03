@@ -60,6 +60,11 @@ router.get("/shop/:laundryShopId", getServicesByShop);
  *       - Services
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: shopId
+ *         schema: { type: integer, minimum: 1 }
+ *         description: Owned shop ID. Defaults to the first owned shop.
  *     responses:
  *       200:
  *         description: Services fetched successfully

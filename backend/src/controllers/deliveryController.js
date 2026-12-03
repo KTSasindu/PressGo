@@ -1,3 +1,5 @@
+import { bookedOrder } from "../queries/bookedService.js";
+import { lockAccounts } from "../queries/lockedAccounts.js";
 import prisma from "../config/prisma.js";
 
 export const assignDriver = async (req, res) => {
@@ -27,34 +29,27 @@ export const assignDriver = async (req, res) => {
       });
     }
 
-    const driver = await prisma.user.findUnique({
-      where: { id: Number(driverId) },
-    });
-
-    if (!driver || driver.role !== "DRIVER") {
-      return res.status(400).json({
-        message: "Selected user must be a valid DRIVER",
-      });
-    }
-
     if (!["ACCEPTED_BY_LAUNDRY", "PICKED_UP", "WASHING", "READY_FOR_DELIVERY"].includes(order.status)) {
       return res.status(409).json({ message: "Order is not eligible for dispatch" });
     }
-    const [updated] = await prisma.$transaction([
-      prisma.order.update({
+    const assignment = await prisma.$transaction(async tx => {
+      const [driver] = await lockAccounts(tx, driverId);
+      if (driver?.role !== "DRIVER") return null;
+      const updated = await tx.order.update({
         where: { id: order.id, status: order.status, deliveryAssignment: null },
-        data: { deliveryAssignment: { create: { driverId: driver.id, pickupNote, deliveryNote } } },
+        data: { status: order.status, deliveryAssignment: { create: { driverId, pickupNote, deliveryNote } } },
         include: { deliveryAssignment: { include: {
           order: true,
           driver: { select: { id: true, name: true, email: true, phone: true, role: true } },
         } } },
-      }),
-      prisma.notification.createMany({ data: [
-        { userId: driver.id, title: "New Delivery Assigned", message: `You have been assigned order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
+      });
+      await tx.notification.createMany({ data: [
+        { userId: driverId, title: "New Delivery Assigned", message: `You have been assigned order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
         { userId: order.customerId, title: "Driver Assigned", message: `A driver has been assigned to order #${order.id}.`, type: "DELIVERY_ASSIGNMENT" },
-      ] }),
-    ]);
-    const assignment = updated.deliveryAssignment;
+      ] });
+      return updated.deliveryAssignment;
+    });
+    if (!assignment) return res.status(400).json({ message: "Selected user must be a valid DRIVER" });
 
     res.status(201).json({
       message: "Driver assigned successfully",
@@ -97,124 +92,57 @@ export const getMyDeliveries = async (req, res) => {
       },
     });
 
-    res.json({ deliveries });
+    res.json({ deliveries: deliveries.map(row => ({ ...row, order: bookedOrder(row.order) })) });
   } catch (error) {
     console.error("Get my deliveries error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
 };
 
-export const markPickedUp = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const assignment = await prisma.deliveryAssignment.findUnique({
-      where: { id: Number(id) },
-    });
-
-    if (!assignment) {
-      return res.status(404).json({
-        message: "Delivery assignment not found",
-      });
-    }
-
-    if (assignment.driverId !== req.user.id) {
-      return res.status(403).json({
-        message: "You can only update your own delivery assignment",
-      });
-    }
-
-    const updatedAssignment = await prisma.deliveryAssignment.update({
-      where: { id: assignment.id, driverId: req.user.id, pickedUpAt: null },
-      data: {
-        pickedUpAt: new Date(),
-        order: {
-          update: {
-            where: { status: "ACCEPTED_BY_LAUNDRY" },
-            data: {
-              status: "PICKED_UP",
-              statusHistory: {
-                create: {
-                  status: "PICKED_UP",
-                  note: "Order picked up by driver",
-                  changedBy: req.user.id,
-                },
-              },
-            },
-          },
-        },
-      },
-      include: {
-        order: true,
-      },
-    });
-
-    res.json({
-      message: "Order marked as picked up",
-      assignment: updatedAssignment,
-    });
-  } catch (error) {
-    if (error.code === "P2025") return res.status(409).json({ message: "Pickup requires an accepted order awaiting collection" });
-    res.status(500).json({ message: "Server error" });
+async function advanceDelivery(req, res, expectedStatus, status, timestamps, note) {
+  const id = Number(req.params.id);
+  const assignment = await prisma.deliveryAssignment.findUnique({ where: { id } });
+  if (!assignment) return res.status(404).json({ message: "Delivery assignment not found" });
+  if (assignment.driverId !== req.user.id) {
+    return res.status(403).json({ message: "You can only update your own delivery assignment" });
   }
-};
 
-export const markDelivered = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { deliveryNote } = req.body;
-
-    const assignment = await prisma.deliveryAssignment.findUnique({
-      where: { id: Number(id) },
-    });
-
-    if (!assignment) {
-      return res.status(404).json({
-        message: "Delivery assignment not found",
-      });
-    }
-
-    if (assignment.driverId !== req.user.id) {
-      return res.status(403).json({
-        message: "You can only update your own delivery assignment",
-      });
-    }
-
-    const updatedAssignment = await prisma.deliveryAssignment.update({
-      where: { id: assignment.id, driverId: req.user.id, deliveredAt: null },
-      data: {
-        deliveredAt: new Date(),
-        deliveryNote,
-        order: {
-          update: {
-            where: { status: "READY_FOR_DELIVERY" },
-            data: {
-              status: "DELIVERED",
-              statusHistory: {
-                create: {
-                  status: "DELIVERED",
-                  note: deliveryNote || "Order delivered by driver",
-                  changedBy: req.user.id,
-                },
-              },
-            },
-          },
+    const updated = await prisma.$transaction(async tx => {
+      const order = await tx.order.update({
+        where: { id: assignment.orderId, status: expectedStatus },
+        data: {
+          status, statusHistory: { create: { status, note, changedBy: req.user.id } },
+          deliveryAssignment: { update: {
+            where: { id, driverId: req.user.id, ...(status === "PICKED_UP" ? { pickedUpAt: null } : { deliveredAt: null }) },
+            data: timestamps,
+          } },
         },
-      },
-      include: {
-        order: true,
-      },
+        include: {
+          laundryShop: { select: { ownerId: true } },
+          deliveryAssignment: { include: { order: true } },
+        },
+      });
+      await tx.notification.createMany({ data: [order.customerId, order.laundryShop.ownerId].map(userId => ({
+        userId, title: "Delivery update", message: `Order #${order.id} is now ${status}.`, type: "ORDER_STATUS",
+      })) });
+      return order.deliveryAssignment;
     });
-
-    res.json({
-      message: "Order marked as delivered",
-      assignment: updatedAssignment,
-    });
+    res.json({ message: status === "PICKED_UP" ? "Order marked as picked up" : "Order marked as delivered", assignment: updated });
   } catch (error) {
-    if (error.code === "P2025") return res.status(409).json({ message: "The order must be ready for delivery" });
-    res.status(500).json({ message: "Server error" });
+    if (error.code === "P2025") return res.status(409).json({ message: "Assignment or order status has changed" });
+    throw error;
   }
-};
+}
+
+export const markPickedUp = (req, res) => advanceDelivery(
+  req, res, "ACCEPTED_BY_LAUNDRY", "PICKED_UP", { pickedUpAt: new Date() }, "Order picked up by driver"
+);
+
+export const markDelivered = (req, res) => advanceDelivery(
+  req, res, "READY_FOR_DELIVERY", "DELIVERED", { deliveredAt: new Date(), deliveryNote: req.body.deliveryNote },
+  req.body.deliveryNote || "Order delivered by driver"
+);
 
 export const getAllDeliveries = async (req, res) => {
   try {

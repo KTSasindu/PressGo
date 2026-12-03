@@ -1,6 +1,7 @@
 import { pollWhileVisible } from "../../utils/polling.js";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import OrderActions from "../../components/OrderActions.jsx";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { dashboardPaths, getUser } from "../../utils/authStorage.js";
@@ -99,7 +100,12 @@ const getStagePresentation = (state) => {
 
 function OrderDetailsPage() {
   const { id } = useParams();
+  return <OrderDetails key={id} id={id} />;
+}
+
+function OrderDetails({ id }) {
   const user = getUser();
+  const [revision, setRevision] = useState(0);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -171,14 +177,14 @@ function OrderDetailsPage() {
       }
     };
 
-    fetchOrder();
+    fetchOrder(revision === 0);
     const stopPolling = pollWhileVisible(() => fetchOrder(false));
 
     return () => {
       isMounted = false;
       stopPolling();
     };
-  }, [id]);
+  }, [id, revision]);
 
   const currentTimelineIndex = getTimelineIndex(order?.status);
   const dashboardPath = dashboardPaths[user?.role] || "/";
@@ -627,15 +633,16 @@ function OrderDetailsPage() {
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-slate-950/20 p-4">
                   <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
-                    Paid Date
+                    Payment recorded
                   </p>
                   <p className="mt-2 text-base text-white">
-                    {order?.payment?.status === "PAID"
+                    {order?.payment?.createdAt
                       ? formatTimestamp(order?.payment?.createdAt)
-                      : "Not paid yet"}
+                      : "Not recorded"}
                   </p>
                 </div>
               </div>
+              <OrderActions key={order.id} order={order} role={user.role} onRefresh={() => setRevision(value => value + 1)} />
             </div>
 
             <div className="panel p-6 xl:col-span-2">

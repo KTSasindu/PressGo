@@ -58,6 +58,7 @@ export const createReview = async (req, res) => {
       review,
     });
   } catch (error) {
+    if (error.code === "P2002") return res.status(409).json({ message: "Review already exists for this order" });
     console.error("Create review error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }
@@ -69,6 +70,7 @@ export const getShopReviews = async (req, res) => {
 
     const reviews = await prisma.review.findMany({
       where: {
+        isHidden: false,
         order: {
           laundryShopId: Number(laundryShopId),
         },
@@ -123,5 +125,17 @@ export const getAllReviews = async (req, res) => {
   } catch (error) {
     console.error("Get reviews error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
+  }
+};
+
+export const setReviewVisibility = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ message: "Invalid review ID" });
+  try {
+    const review = await prisma.review.update({ where: { id }, data: { isHidden: req.body.isHidden } });
+    res.json({ review });
+  } catch (error) {
+    if (error.code === "P2025") return res.status(404).json({ message: "Review not found" });
+    throw error;
   }
 };

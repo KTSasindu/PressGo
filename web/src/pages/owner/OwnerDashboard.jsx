@@ -24,7 +24,9 @@ const statusStyles = {
 const statusActionMap = {
   PENDING: [
     { label: "Accept", status: "ACCEPTED_BY_LAUNDRY" },
+    { label: "Reject order", status: "REJECTED" },
   ],
+  ACCEPTED_BY_LAUNDRY: [{ label: "Cancel before pickup", status: "CANCELLED" }],
   PICKED_UP: [{ label: "Received at Shop · Start Washing", status: "WASHING" }],
   WASHING: [{ label: "Ready For Delivery", status: "READY_FOR_DELIVERY" }],
   DELIVERED: [{ label: "Complete Order", status: "COMPLETED" }],
@@ -91,6 +93,33 @@ const isSameDay = (date, reference) =>
   date.getDate() === reference.getDate();
 
 function OwnerDashboard() {
+  const [shops, setShops] = useState(null);
+  const [shopId, setShopId] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient.get("/laundries/owner/shops", { signal: controller.signal })
+      .then(({ data }) => {
+        setShops(data.shops);
+        setShopId(data.shops[0]?.id);
+      })
+      .catch(err => { if (!controller.signal.aborted) setError(getApiErrorMessage(err, "Unable to load shops.")); });
+    return () => controller.abort();
+  }, []);
+  if (error) return <p role="alert" className="panel p-6">{error}</p>;
+  if (!shops) return <p role="status" className="panel p-6">Loading shops…</p>;
+  if (!shops.length) return <section className="panel p-6"><h1 className="text-2xl">Your shop workspace</h1><p className="mt-3">An administrator can assign a shop to this account.</p></section>;
+  return <div className="space-y-4">
+    {shops.length > 1 && <label className="block">Shop workspace
+      <select className="field mt-1" value={shopId} onChange={e => setShopId(Number(e.target.value))}>
+        {shops.map(shop => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+      </select>
+    </label>}
+    <OwnerWorkspace key={shopId} shopId={shopId} onRename={name => setShops(current => current.map(shop => shop.id === shopId ? { ...shop, name } : shop))} />
+  </div>;
+}
+
+function OwnerWorkspace({ shopId, onRename }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -125,7 +154,7 @@ function OwnerDashboard() {
         setLoading(true);
       }
       setError("");
-      const response = await apiClient.get("/orders/owner/orders");
+      const response = await apiClient.get("/orders/owner/orders", { params: { shopId } });
       const nextOrders = response.data?.orders || [];
 
       setOrders((currentOrders) => {
@@ -165,9 +194,10 @@ function OwnerDashboard() {
     try {
       setShopLoading(true);
       setShopError("");
-      const response = await apiClient.get("/laundries/owner/my-shop");
+      const response = await apiClient.get("/laundries/owner/my-shop", { params: { shopId } });
       const nextShop = response.data?.shop || null;
       setShop(nextShop);
+      setServices(nextShop?.services || []);
       setShopForm({
         name: nextShop?.name || "",
         address: nextShop?.address || "",
@@ -179,18 +209,6 @@ function OwnerDashboard() {
       setShopError(getApiErrorMessage(fetchError, "Unable to load your shop profile right now."));
     } finally {
       setShopLoading(false);
-    }
-  };
-
-  const fetchServices = async () => {
-    try {
-      setServicesLoading(true);
-      setServicesError("");
-      const response = await apiClient.get("/services/owner/my-services");
-      setServices(response.data?.services || []);
-    } catch (fetchError) {
-      setServicesError(getApiErrorMessage(fetchError, "Unable to load your services right now."));
-    } finally {
       setServicesLoading(false);
     }
   };
@@ -198,7 +216,6 @@ function OwnerDashboard() {
   useEffect(() => {
     fetchOrders();
     fetchShop();
-    fetchServices();
   }, []);
 
   useEffect(() => {
@@ -227,6 +244,7 @@ function OwnerDashboard() {
   }, []);
 
   const handleStatusUpdate = async (orderId, status) => {
+    if (["CANCELLED", "REJECTED"].includes(status) && !window.confirm(`Close order #${orderId} as ${status.toLowerCase()}?`)) return;
     try {
       setUpdatingOrderId(orderId);
       setError("");
@@ -265,6 +283,7 @@ function OwnerDashboard() {
       });
       const updatedShop = response.data?.shop || shop;
       setShop(updatedShop);
+      onRename(updatedShop.name);
       setShopForm({
         name: updatedShop?.name || "",
         address: updatedShop?.address || "",
@@ -361,6 +380,26 @@ function OwnerDashboard() {
     }
   };
 
+  // Retired services stay on old orders and receipts but customers can no longer book them.
+  const handleToggleServiceActive = async (service) => {
+    const nextActive = service.isActive === false;
+    try {
+      setUpdatingServiceId(service.id);
+      setServicesError("");
+      setServiceSuccess("");
+      const response = await apiClient.patch(`/services/${service.id}`, { isActive: nextActive });
+      const updatedService = response.data?.service;
+      setServices((current) =>
+        current.map((row) => (row.id === service.id ? updatedService || { ...row, isActive: nextActive } : row))
+      );
+      setServiceSuccess(nextActive ? "Service restored. Customers can book it again." : "Service retired. Customers can no longer book it.");
+    } catch (toggleError) {
+      setServicesError(getApiErrorMessage(toggleError, "Unable to update the service right now."));
+    } finally {
+      setUpdatingServiceId(null);
+    }
+  };
+
   const handleDeleteService = async (serviceId) => {
     try {
       setDeletingServiceId(serviceId);
@@ -390,7 +429,7 @@ function OwnerDashboard() {
     .filter((order) => order?.paymentStatus === "PAID")
     .reduce((sum, order) => sum + Number(order?.totalAmount || 0), 0);
   const pendingRevenue = orders
-    .filter((order) => order?.paymentStatus === "PENDING")
+    .filter((order) => order?.paymentStatus === "PENDING" && !["REJECTED", "CANCELLED"].includes(order.status))
     .reduce((sum, order) => sum + Number(order?.totalAmount || 0), 0);
   const completedPaidOrders = orders.filter(
     (order) =>
@@ -558,13 +597,13 @@ function OwnerDashboard() {
           ) : null}
 
           {!shopLoading && shopError ? (
-            <div className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+            <div role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
               {shopError}
             </div>
           ) : null}
 
           {!shopLoading && shopSuccess ? (
-            <div className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
+            <div role="status" className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
               {shopSuccess}
             </div>
           ) : null}
@@ -572,10 +611,11 @@ function OwnerDashboard() {
           {!shopLoading && !shopError && shop ? (
             <form className="mt-6 space-y-4" onSubmit={handleShopSubmit}>
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="shop-name" className="mb-2 block text-sm text-slate-300">
                   Shop Name
                 </label>
                 <input
+                  id="shop-name"
                   name="name"
                   className="field"
                   value={shopForm.name}
@@ -586,10 +626,11 @@ function OwnerDashboard() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="shop-address" className="mb-2 block text-sm text-slate-300">
                   Address
                 </label>
                 <textarea
+                  id="shop-address"
                   name="address"
                   rows="3"
                   className="field resize-none"
@@ -602,10 +643,11 @@ function OwnerDashboard() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-phone" className="mb-2 block text-sm text-slate-300">
                     Phone
                   </label>
                   <input
+                    id="shop-phone"
                     name="phone"
                     className="field"
                     value={shopForm.phone}
@@ -615,10 +657,11 @@ function OwnerDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-status" className="mb-2 block text-sm text-slate-300">
                     Status
                   </label>
                   <input
+                    id="shop-status"
                     className="field"
                     value={shop.status || "N/A"}
                     disabled
@@ -629,10 +672,11 @@ function OwnerDashboard() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-openTime" className="mb-2 block text-sm text-slate-300">
                     Open Time
                   </label>
                   <input
+                    id="shop-openTime"
                     type="time"
                     name="openTime"
                     className="field"
@@ -642,10 +686,11 @@ function OwnerDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm text-slate-300">
+                  <label htmlFor="shop-closeTime" className="mb-2 block text-sm text-slate-300">
                     Close Time
                   </label>
                   <input
+                    id="shop-closeTime"
                     type="time"
                     name="closeTime"
                     className="field"
@@ -681,23 +726,24 @@ function OwnerDashboard() {
           </div>
 
           {servicesError ? (
-            <div className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+            <div role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
               {servicesError}
             </div>
           ) : null}
 
           {serviceSuccess ? (
-            <div className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
+            <div role="status" className="mt-6 rounded-2xl border border-lime-400/30 bg-lime-500/10 p-4 text-sm text-lime-100">
               {serviceSuccess}
             </div>
           ) : null}
 
           <form className="mt-6 grid gap-4 md:grid-cols-2" onSubmit={handleCreateService}>
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-name" className="mb-2 block text-sm text-slate-300">
                 Service Name
               </label>
               <input
+                id="new-service-name"
                 name="name"
                 className="field"
                 value={serviceForm.name}
@@ -708,10 +754,11 @@ function OwnerDashboard() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-unitType" className="mb-2 block text-sm text-slate-300">
                 Unit Type
               </label>
               <select
+                id="new-service-unitType"
                 name="unitType"
                 className="field"
                 value={serviceForm.unitType}
@@ -724,10 +771,11 @@ function OwnerDashboard() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-description" className="mb-2 block text-sm text-slate-300">
                 Description
               </label>
               <textarea
+                id="new-service-description"
                 name="description"
                 rows="3"
                 className="field resize-none"
@@ -738,10 +786,11 @@ function OwnerDashboard() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-price" className="mb-2 block text-sm text-slate-300">
                 Price
               </label>
               <input
+                id="new-service-price"
                 name="price"
                 type="number"
                 min="0"
@@ -755,10 +804,11 @@ function OwnerDashboard() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label htmlFor="new-service-estimatedTime" className="mb-2 block text-sm text-slate-300">
                 Estimated Time
               </label>
               <input
+                id="new-service-estimatedTime"
                 name="estimatedTime"
                 className="field"
                 value={serviceForm.estimatedTime}
@@ -804,10 +854,11 @@ function OwnerDashboard() {
                     {isEditing ? (
                       <div className="grid gap-4 md:grid-cols-2">
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-name`} className="mb-2 block text-sm text-slate-300">
                             Service Name
                           </label>
                           <input
+                            id={`service-${service.id}-name`}
                             name="name"
                             className="field"
                             value={editingServiceForm.name}
@@ -817,10 +868,11 @@ function OwnerDashboard() {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-unitType`} className="mb-2 block text-sm text-slate-300">
                             Unit Type
                           </label>
                           <select
+                            id={`service-${service.id}-unitType`}
                             name="unitType"
                             className="field"
                             value={editingServiceForm.unitType}
@@ -833,10 +885,11 @@ function OwnerDashboard() {
                         </div>
 
                         <div className="md:col-span-2">
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-description`} className="mb-2 block text-sm text-slate-300">
                             Description
                           </label>
                           <textarea
+                            id={`service-${service.id}-description`}
                             name="description"
                             rows="3"
                             className="field resize-none"
@@ -847,10 +900,11 @@ function OwnerDashboard() {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-price`} className="mb-2 block text-sm text-slate-300">
                             Price
                           </label>
                           <input
+                            id={`service-${service.id}-price`}
                             name="price"
                             type="number"
                             min="0"
@@ -863,10 +917,11 @@ function OwnerDashboard() {
                         </div>
 
                         <div>
-                          <label className="mb-2 block text-sm text-slate-300">
+                          <label htmlFor={`service-${service.id}-estimatedTime`} className="mb-2 block text-sm text-slate-300">
                             Estimated Time
                           </label>
                           <input
+                            id={`service-${service.id}-estimatedTime`}
                             name="estimatedTime"
                             className="field"
                             value={editingServiceForm.estimatedTime}
@@ -905,6 +960,11 @@ function OwnerDashboard() {
                           <div>
                             <h3 className="text-xl font-semibold text-white">
                               {service?.name || "Service"}
+                              {service?.isActive === false && (
+                                <span className="ml-3 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 align-middle text-xs font-semibold text-amber-200">
+                                  Retired
+                                </span>
+                              )}
                             </h3>
                             <p className="mt-2 text-sm leading-7 text-slate-300">
                               {service?.description || "No description provided."}
@@ -950,6 +1010,18 @@ function OwnerDashboard() {
                           </button>
                           <button
                             type="button"
+                            className="btn-secondary"
+                            disabled={updatingServiceId === service.id}
+                            onClick={() => handleToggleServiceActive(service)}
+                          >
+                            {updatingServiceId === service.id
+                              ? "Saving..."
+                              : service?.isActive === false
+                                ? "Restore Service"
+                                : "Retire Service"}
+                          </button>
+                          <button
+                            type="button"
                             className="btn-secondary border-red-400/20 text-red-200 hover:border-red-400/40 hover:text-red-100"
                             disabled={deletingServiceId === service.id}
                             onClick={() => handleDeleteService(service.id)}
@@ -985,7 +1057,7 @@ function OwnerDashboard() {
       ) : null}
 
       {!loading && error ? (
-        <section className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
+        <section role="alert" className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
           {error}
         </section>
       ) : null}

@@ -53,7 +53,12 @@ const router = express.Router();
  *               pickupAddress:
  *                 type: string
  *                 example: "No 25, Peradeniya Road, Kandy"
+ *               requestId:
+ *                 type: string
+ *                 pattern: '^[0-9a-f]{32}$'
+ *                 description: Optional customer-scoped key. Reuse for retries of the same booking.
  *               pickupDate:
+ *                 description: Future pickup time in UTC
  *                 type: string
  *                 format: date-time
  *               items:
@@ -65,11 +70,16 @@ const router = express.Router();
  *                       type: integer
  *                       example: 1
  *                     quantity:
- *                       type: integer
+ *                       description: Positive weight in kg or a whole number of items.
+ *                       type: number
  *                       example: 2
  *     responses:
+ *       200:
+ *         description: Previous booking returned for this retry
  *       201:
  *         description: Order created successfully
+ *       409:
+ *         description: Booking request ID already used with different details
  *       400:
  *         description: Validation failed
  *       401:
@@ -89,7 +99,7 @@ router.post(
  * /api/orders/my-orders:
  *   get:
  *     summary: Get logged-in customer orders
- *     description: Each order includes its payment record or null.
+ *     description: Each order includes its payment record or null. Order items describe the booked service and its unit price.
  *     tags:
  *       - Orders
  *     security:
@@ -117,6 +127,11 @@ router.get(
  *       - Orders
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: shopId
+ *         schema: { type: integer, minimum: 1 }
+ *         description: Owned shop ID. Defaults to the first owned shop.
  *     responses:
  *       200:
  *         description: Orders fetched successfully
@@ -140,6 +155,14 @@ router.get(
  *       - Orders
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: dispatchable
+ *         required: false
+ *         description: When true, return only in-progress orders that have no delivery assignment yet.
+ *         schema:
+ *           type: string
+ *           enum: ["true"]
  *     responses:
  *       200:
  *         description: Orders fetched successfully
@@ -188,7 +211,7 @@ router.get(
  * /api/orders/{id}/status:
  *   patch:
  *     summary: Update order status
- *     description: Owners and admins can accept, reject or cancel pending orders, cancel accepted orders, start washing after pickup, mark washing ready and complete delivered orders. Driver actions use delivery-assignment routes.
+ *     description: Customers may cancel their own pending or accepted order. Owners and admins can accept, reject or cancel pending orders, cancel accepted orders, start washing after pickup, mark washing ready and complete delivered orders. Driver actions use delivery-assignment routes.
  *     tags:
  *       - Orders
  *     security:
@@ -240,7 +263,7 @@ router.get(
 router.patch(
   "/:id/status",
   authMiddleware,
-  allowRoles("LAUNDRY_OWNER", "ADMIN"),
+  allowRoles("CUSTOMER", "LAUNDRY_OWNER", "ADMIN"),
   validate(updateOrderStatusSchema),
   updateOrderStatus
 );

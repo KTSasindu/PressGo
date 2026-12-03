@@ -4,7 +4,7 @@ import { defineConfig, env } from "prisma/config";
 export const prismaConfig = defineConfig({
   schema: "prisma/schema.prisma",
   datasource: {
-    url: env("DATABASE_URL"),
+    url: process.env.DIRECT_DATABASE_URL || env("DATABASE_URL"),
   },
   migrations: {
     path: "prisma/migrations",

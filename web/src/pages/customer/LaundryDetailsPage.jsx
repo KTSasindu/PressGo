@@ -1,5 +1,6 @@
+import ShopReviews from "../../components/ShopReviews.jsx";
 import { isShopOpenNow } from "../../utils/shopHours.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getUser } from "../../utils/authStorage.js";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../../api/apiClient.js";
@@ -7,6 +8,7 @@ import { getApiErrorMessage } from "../../utils/apiError.js";
 
 function LaundryDetailsPage() {
   const { id } = useParams();
+  const pendingBooking = useRef(null);
   const canBook = getUser()?.role === "CUSTOMER";
   const [laundry, setLaundry] = useState(null);
   const [services, setServices] = useState([]);
@@ -116,12 +118,17 @@ function LaundryDetailsPage() {
       return;
     }
 
+    if (Date.parse(pickupDate) <= Date.now()) {
+      setSubmitError("Choose a future pickup time.");
+      return;
+    }
+
     try {
       setSubmitting(true);
       setSubmitError("");
       setSuccessMessage("");
 
-      await apiClient.post("/orders", {
+      const booking = {
         laundryShopId: Number(id),
         pickupAddress,
         pickupDate: new Date(pickupDate).toISOString(),
@@ -129,8 +136,15 @@ function LaundryDetailsPage() {
           serviceId: item.serviceId,
           quantity: item.quantity,
         })),
-      });
-
+      };
+      const signature = JSON.stringify(booking);
+      if (pendingBooking.current?.signature !== signature) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        const requestId = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+        pendingBooking.current = { signature, requestId };
+      }
+      await apiClient.post("/orders", { ...booking, requestId: pendingBooking.current.requestId });
+      pendingBooking.current = null;
       setSelectedItems([]);
       setPickupAddress("");
       setPickupDate("");
@@ -496,11 +510,12 @@ function LaundryDetailsPage() {
 
             <div className="mt-6 space-y-4">
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="pickup-address" className="mb-2 block text-sm text-slate-300">
                   Pickup Address
                 </label>
                 <textarea
                   className="field min-h-28 resize-none"
+                  id="pickup-address"
                   placeholder="Enter your full pickup address"
                   value={pickupAddress}
                   onChange={(event) => setPickupAddress(event.target.value)}
@@ -508,10 +523,11 @@ function LaundryDetailsPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label htmlFor="pickup-date" className="mb-2 block text-sm text-slate-300">
                   Pickup Date
                 </label>
                 <input
+                  id="pickup-date"
                   type="datetime-local"
                   className="field"
                   value={pickupDate}
@@ -566,6 +582,7 @@ function LaundryDetailsPage() {
           </form>
         </section>}
       </div>
+      <ShopReviews key={id} shopId={id} />
     </div>
   );
 }

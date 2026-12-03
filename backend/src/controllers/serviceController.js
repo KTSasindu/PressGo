@@ -1,3 +1,4 @@
+import { findOwnerShop } from "../queries/ownerShop.js";
 import prisma from "../config/prisma.js";
 
 export const createService = async (req, res) => {
@@ -54,6 +55,8 @@ export const getServicesByShop = async (req, res) => {
     const services = await prisma.service.findMany({
       where: {
         laundryShopId: Number(laundryShopId),
+        isActive: true,
+        laundryShop: { status: "ACTIVE" },
       },
       orderBy: {
         createdAt: "desc",
@@ -69,11 +72,7 @@ export const getServicesByShop = async (req, res) => {
 
 export const getMyShopServices = async (req, res) => {
   try {
-    const shop = await prisma.laundryShop.findFirst({
-      where: {
-        ownerId: req.user.id,
-      },
-    });
+    const shop = await findOwnerShop(req);
 
     if (!shop) {
       return res.status(404).json({
@@ -100,7 +99,7 @@ export const getMyShopServices = async (req, res) => {
 export const updateService = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, description, price, unitType, estimatedTime } = req.body;
+    const { name, description, price, unitType, estimatedTime, isActive } = req.body;
 
     const service = await prisma.service.findUnique({
       where: { id: Number(id) },
@@ -132,6 +131,7 @@ export const updateService = async (req, res) => {
         price,
         unitType,
         estimatedTime,
+        isActive,
       },
     });
 
@@ -179,7 +179,8 @@ export const deleteService = async (req, res) => {
       message: "Service deleted successfully",
     });
   } catch (error) {
-    if (error.code === "P2003") return res.status(409).json({ message: "This service is used by an existing order" });
+    // Booked services stay for receipts and history; owners retire them instead (PATCH isActive: false).
+    if (error.code === "P2003") return res.status(409).json({ message: "This service has existing orders. Retire it instead so customers can no longer book it." });
     console.error("Delete service error:", error.code ?? error.name);
     res.status(500).json({ message: "Server error" });
   }

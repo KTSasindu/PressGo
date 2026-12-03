@@ -48,6 +48,7 @@ export const getMyNotifications = async (req, res) => {
       orderBy: {
         createdAt: "desc",
       },
+      take: 100, // the feed is polled every minute; older entries stay in the database
     });
 
     res.json({ notifications });

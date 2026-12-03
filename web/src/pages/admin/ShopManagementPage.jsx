@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import CreateShopForm from "../../components/CreateShopForm.jsx";
 import PageHero from "../../components/PageHero.jsx";
 import apiClient from "../../api/apiClient.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
@@ -110,7 +111,7 @@ function ShopManagementPage() {
       const updatedShop = response.data?.shop;
 
       setShops((current) =>
-        current.map((shop) => (shop.id === shopId ? updatedShop || shop : shop))
+        current.map((shop) => (shop.id === shopId ? { ...shop, ...updatedShop } : shop))
       );
       setEditingShopId(null);
       setEditForm(emptyEditForm);
@@ -165,6 +166,13 @@ function ShopManagementPage() {
         description="Search shops, review owner details, update shop information, and control active or inactive status from one admin workspace."
       />
 
+      <CreateShopForm onCreated={shop => {
+        setShops(current => [shop, ...current]);
+        setSuccessMessage(`${shop.name} created.`);
+        setError("");
+        setSearchTerm("");
+        setActiveFilter("All");
+      }} />
       <section className="panel p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-3">
@@ -205,13 +213,13 @@ function ShopManagementPage() {
       ) : null}
 
       {!loading && error ? (
-        <section className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
+        <section role="alert" className="panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-200">
           {error}
         </section>
       ) : null}
 
       {!loading && successMessage ? (
-        <section className="panel border border-lime-400/30 bg-lime-500/10 p-6 text-sm text-lime-100">
+        <section role="status" className="panel border border-lime-400/30 bg-lime-500/10 p-6 text-sm text-lime-100">
           {successMessage}
         </section>
       ) : null}
@@ -254,10 +262,11 @@ function ShopManagementPage() {
 
                     <div className="mt-6 grid gap-4 md:grid-cols-2">
                       <div>
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-name" className="mb-2 block text-sm text-slate-300">
                           Shop Name
                         </label>
                         <input
+                          id="shop-name"
                           name="name"
                           className="field"
                           value={editForm.name}
@@ -267,10 +276,11 @@ function ShopManagementPage() {
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-phone" className="mb-2 block text-sm text-slate-300">
                           Phone
                         </label>
                         <input
+                          id="shop-phone"
                           name="phone"
                           className="field"
                           value={editForm.phone}
@@ -280,10 +290,11 @@ function ShopManagementPage() {
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-address" className="mb-2 block text-sm text-slate-300">
                           Address
                         </label>
                         <textarea
+                          id="shop-address"
                           name="address"
                           rows="3"
                           className="field resize-none"
@@ -294,10 +305,11 @@ function ShopManagementPage() {
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-openTime" className="mb-2 block text-sm text-slate-300">
                           Open Time
                         </label>
                         <input
+                          id="shop-openTime"
                           type="time"
                           name="openTime"
                           className="field"
@@ -308,10 +320,11 @@ function ShopManagementPage() {
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-closeTime" className="mb-2 block text-sm text-slate-300">
                           Close Time
                         </label>
                         <input
+                          id="shop-closeTime"
                           type="time"
                           name="closeTime"
                           className="field"
@@ -322,10 +335,11 @@ function ShopManagementPage() {
                       </div>
 
                       <div>
-                        <label className="mb-2 block text-sm text-slate-300">
+                        <label htmlFor="shop-status" className="mb-2 block text-sm text-slate-300">
                           Status
                         </label>
                         <select
+                          id="shop-status"
                           name="status"
                           className="field"
                           value={editForm.status}

@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import morgan from "morgan";
+import prisma from "./config/prisma.js";
 import config from "./config/env.js";
 import authRoutes from "./routes/authRoutes.js";
 import testRoutes from "./routes/testRoutes.js";
@@ -22,6 +23,7 @@ import swaggerSpec from "./config/swagger.js";
 const app = express();
 
 app.disable("x-powered-by");
+if (config.trustedProxyCidrs.length) app.set("trust proxy", config.trustedProxyCidrs);
 
 const isTestEnv = config.nodeEnv === "test";
 
@@ -102,9 +104,20 @@ app.get("/", (req, res) => {
   });
 });
 
+app.get("/health/ready", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ready" });
+  } catch {
+    res.status(503).json({ status: "unavailable" });
+  }
+});
+
 // API routes
 app.use("/api", apiLimiter);
-app.use("/api/auth", authLimiter, authRoutes);
+app.use(["/api/auth/login", "/api/auth/register", "/api/auth/me/password"], authLimiter);
+app.use("/api/auth", authRoutes);
 if (config.nodeEnv !== "production") app.use("/api/test", testRoutes);
 app.use("/api/laundries", laundryRoutes);
 app.use("/api/services", serviceRoutes);

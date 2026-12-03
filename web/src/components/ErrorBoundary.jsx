@@ -1,5 +1,4 @@
 import { Component } from "react";
-import { Link } from "react-router-dom";
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -39,9 +38,9 @@ class ErrorBoundary extends Component {
               >
                 Refresh Page
               </button>
-              <Link to="/" className="btn-secondary w-full sm:w-auto">
+              <a href="/" className="btn-secondary w-full sm:w-auto">
                 Return Home
-              </Link>
+              </a>
             </div>
           </section>
         </div>

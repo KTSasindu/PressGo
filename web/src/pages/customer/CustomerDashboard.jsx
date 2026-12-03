@@ -87,7 +87,7 @@ function CustomerDashboard() {
     (order) => order?.status === "COMPLETED"
   ).length;
   const pendingPayments = orders.filter(
-    (order) => order?.paymentStatus !== "PAID"
+    (order) => order?.paymentStatus === "PENDING" && !["REJECTED", "CANCELLED"].includes(order.status)
   ).length;
 
   const summaryCards = [

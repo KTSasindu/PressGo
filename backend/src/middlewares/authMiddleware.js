@@ -22,7 +22,7 @@ const authMiddleware = async (req, res, next) => {
     }
 
     decoded = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
-    if (!Number.isSafeInteger(decoded.id) || !Number.isFinite(decoded.exp) ||
+    if (!Number.isSafeInteger(decoded.version ?? 0) || (decoded.version ?? 0) < 0 || !Number.isSafeInteger(decoded.id) || !Number.isFinite(decoded.exp) ||
         !["ADMIN", "LAUNDRY_OWNER", "CUSTOMER", "DRIVER"].includes(decoded.role)) {
       return res.status(401).json({ message: "Authentication token is invalid" });
     }
@@ -38,8 +38,8 @@ const authMiddleware = async (req, res, next) => {
     });
   }
   const user = await prisma.user.findFirst({
-    where: { id: decoded.id, role: decoded.role },
-    select: { id: true, role: true },
+    where: { id: decoded.id, role: decoded.role, sessionVersion: decoded.version ?? 0 },
+    select: { id: true, role: true, sessionVersion: true },
   });
   if (!user) return res.status(401).json({ message: "Please sign in again" });
   req.user = user;

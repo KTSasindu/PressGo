@@ -1,6 +1,6 @@
 # PressGo — Smart Laundry Aggregation Platform
 
-PressGo is a full-stack laundry aggregation platform that connects customers, laundry owners, drivers, and administrators through a single web-based system. It combines order management, service discovery, delivery dispatch, role-based dashboards, and operational tooling into one practical workflow.
+PressGo is a full-stack laundry aggregation platform that connects customers, laundry owners, drivers, and administrators through one API shared by the web platform and two Flutter apps. It combines order management, service discovery, delivery dispatch, role-based dashboards, and operational tooling into one practical workflow.
 
 ## Overview
 
@@ -23,18 +23,18 @@ PressGo is designed as an engineering portfolio project with a production-style 
 - View laundry services
 - Build and place orders
 - Track orders through workflow stages
-- Review completed orders
+- Edit contact details, cancel a pickup before collection, and review completed orders
 
 ### Laundry Owner
 
-- Manage shop profile
+- Switch among owned shops and manage shop profiles
 - Manage services
 - Process orders using a workflow / Kanban board
 - View revenue visibility
 
 ### Driver
 
-- View assigned deliveries
+- View active assignments and delivery history
 - Mark orders as picked up
 - Mark orders as delivered
 
@@ -43,7 +43,7 @@ PressGo is designed as an engineering portfolio project with a production-style 
 - Dashboard analytics
 - User management
 - Shop management
-- Payment management
+- Record payments and refunds, reconcile commissions and moderate reviews
 - Delivery dispatch management
 
 ### Platform
@@ -122,6 +122,10 @@ PressGo/
 │   │   ├── routes/
 │   │   └── utils/
 │   └── package.json
+├── mobile/
+│   ├── customer_app/
+│   ├── driver_app/
+│   └── pressgo_mobile/
 ├── .github/
 │   └── workflows/
 ├── docker-compose.yml
@@ -142,7 +146,7 @@ npm run backend:test
 npm run web:build
 ```
 
-Public registration creates customer accounts. Admins assign operational roles. Demo accounts are available only when an operator explicitly seeds a disposable database with a locally supplied password.
+Initialize the first administrator using the operator command in the deployment guide. Public registration creates customer accounts. Admins assign operational roles. Demo accounts are available only when an operator explicitly seeds a disposable database with a locally supplied password.
 
 ## API Documentation
 
@@ -161,6 +165,7 @@ npm test
 
 ## Deployment and project status
 
+- [Mobile setup and verification](mobile/README.md) for the customer and driver apps.
 - [Deployment guide](DEPLOYMENT.md) for Vercel, Render and Neon.
 - [Project status](PROJECT_STATUS.md) for verified capabilities, limitations and manual testing.
 - [Roadmap](ROADMAP.md) for acceptance criteria, including the gate for Flutter development.
@@ -171,7 +176,6 @@ npm test
 - Online payment gateway integration
 - Maps / GPS delivery tracking
 - WebSocket real-time updates
-- Mobile application
 - Cloud deployment
 - Advanced analytics
 

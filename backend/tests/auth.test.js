@@ -52,6 +52,14 @@ describe("Authentication routes", () => {
     expect(response.body.message).toBe("Validation failed");
   });
 
+  it("rejects new passwords that bcrypt would truncate", async () => {
+    const response = await request(app).post("/api/auth/register").send({
+      name: "Test customer", email: "long@example.test", password: "Aa1" + "é".repeat(35),
+    });
+    expect(response.status).toBe(400);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
   // Confirms duplicate email protection before user creation runs.
   it("rejects duplicate email registration", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
