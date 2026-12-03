@@ -1,5 +1,14 @@
 # PressGo project status
 
+## Milestone 4 batch 3: admin pages stop loading whole tables (2026-12-03, uncommitted)
+
+- The Deliveries page loaded every order and every user to find dispatchable orders and drivers. It now asks for `GET /api/orders/admin/all?dispatchable=true` (in progress, no assignment) and `GET /api/admin/users?role=DRIVER`. The Create Shop form uses `?role=LAUNDRY_OWNER`.
+- The admin dashboard loaded every payment to count pending and failed ones. Those counts are now in `/api/admin/dashboard-stats` (`pendingPayments`, `failedPayments`), and recent payments use `GET /api/payments/admin/all?limit=6`.
+- All three query parameters are optional, are validated (invalid values return 400), and stay admin-only. Callers that send none get the same full lists as before.
+- Full pagination was deliberately not added. Every admin list page searches and filters in the browser, so paging would mean moving search and filtering to the server on six pages. Revisit this when a list reaches a few thousand rows.
+
+Verification: Jest with the `Prisma.Decimal` stand-in, 10 suites and 66 tests passed (11 new in `tests/admin-lists.test.js`, and the dashboard test now checks the new counts). The web build and polling test passed. The Prisma `deliveryAssignment: { is: null }` filter has not been run against a real database; the isolated workflow and Playwright acceptance were not run.
+
 ## Milestone 4 batch 2: service retirement, hidden inactive shops, mobile password change (2026-12-03, uncommitted)
 
 - **Service retirement.** Services have an `isActive` flag (migration 11, default `true`, so every existing service stays bookable). Owners retire or restore a service from the owner dashboard. Retired services disappear from discovery, the shop page and `/api/services/shop/:id`, and a booking for one is refused with 400. They still appear in the owner's catalog with a "Retired" badge, and old orders and receipts are unchanged. Deleting a service that has orders still returns 409, and the message now tells the owner to retire it instead.
@@ -34,7 +43,7 @@ A fresh review against the code found six problems the earlier audits missed. Al
 ### Still open from this review
 
 - No forgotten-password flow (needs an email provider decision).
-- Admin lists (orders, payments, reviews, deliveries, notifications) have no pagination.
+- Admin list pages still load full lists for their in-browser search (see batch 3).
 - The server doesn't check pickup times against shop hours. Doing that needs a shop or platform time zone.
 - Money columns are still unconstrained `numeric`. The new code writes cents only; converting columns to `numeric(12,2)` needs a check of existing rows first.
 - The unused root `node_modules/` (240 packages with no root dependencies) can be deleted.

@@ -155,6 +155,14 @@ router.get(
  *       - Orders
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: dispatchable
+ *         required: false
+ *         description: When true, return only in-progress orders that have no delivery assignment yet.
+ *         schema:
+ *           type: string
+ *           enum: ["true"]
  *     responses:
  *       200:
  *         description: Orders fetched successfully

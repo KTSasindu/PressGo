@@ -63,8 +63,8 @@ function DeliveryManagementPage() {
       const [deliveriesResponse, usersResponse, ordersResponse] =
         await Promise.all([
           apiClient.get("/deliveries/admin/all"),
-          apiClient.get("/admin/users"),
-          apiClient.get("/orders/admin/all"),
+          apiClient.get("/admin/users", { params: { role: "DRIVER" } }),
+          apiClient.get("/orders/admin/all", { params: { dispatchable: true } }),
         ]);
 
       const nextDeliveries = deliveriesResponse.data?.deliveries || [];
@@ -72,7 +72,7 @@ function DeliveryManagementPage() {
       const nextOrders = ordersResponse.data?.orders || [];
 
       setDeliveries(nextDeliveries);
-      setDrivers(nextUsers.filter((user) => user?.role === "DRIVER"));
+      setDrivers(nextUsers);
       setOrders(nextOrders);
     } catch (fetchError) {
       setError(getApiErrorMessage(fetchError, "Unable to load delivery dispatch records right now."));

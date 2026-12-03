@@ -33,6 +33,8 @@ describe("Admin routes", () => {
       .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(1);
     mockPrisma.payment.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(1);
     mockPrisma.review.findMany.mockResolvedValue([{ rating: 5 }]);
@@ -50,6 +52,7 @@ describe("Admin routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.stats.totalUsers).toBe(4);
     expect(response.body.stats.totalRevenue).toBe(1100);
+    expect(response.body.stats).toMatchObject({ totalPayments: 4, paidPayments: 1, pendingPayments: 2, failedPayments: 1 });
   });
 
   // Verifies the recent-orders admin monitoring endpoint.

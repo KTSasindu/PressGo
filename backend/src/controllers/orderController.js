@@ -137,9 +137,17 @@ export const getLaundryOwnerOrders = async (req, res) => {
   }
 };
 
+// Orders an admin can still hand to a driver: in progress and not yet assigned.
+const DISPATCHABLE = ["ACCEPTED_BY_LAUNDRY", "PICKED_UP", "WASHING", "READY_FOR_DELIVERY"];
+
 export const getAllOrders = async (req, res) => {
+  const { dispatchable } = req.query;
+  if (dispatchable !== undefined && dispatchable !== "true") {
+    return res.status(400).json({ message: "dispatchable must be true when provided" });
+  }
   try {
     const orders = await prisma.order.findMany({
+      where: dispatchable ? { status: { in: DISPATCHABLE }, deliveryAssignment: { is: null } } : undefined,
       include: {
         customer: {
           select: {

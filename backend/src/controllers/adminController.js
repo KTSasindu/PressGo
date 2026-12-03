@@ -24,6 +24,8 @@ export const getDashboardStats = async (req, res) => {
       completedOrders,
       totalPayments,
       paidPayments,
+      pendingPayments,
+      failedPayments,
       reviews,
     ] = await Promise.all([
       prisma.user.count(),
@@ -36,6 +38,8 @@ export const getDashboardStats = async (req, res) => {
       prisma.order.count({ where: { status: "COMPLETED" } }),
       prisma.payment.count(),
       prisma.payment.count({ where: { status: "PAID" } }),
+      prisma.payment.count({ where: { status: "PENDING" } }),
+      prisma.payment.count({ where: { status: "FAILED" } }),
       prisma.review.findMany({
         where: { isHidden: false },
         select: { rating: true },
@@ -78,6 +82,8 @@ export const getDashboardStats = async (req, res) => {
         completedOrders,
         totalPayments,
         paidPayments,
+        pendingPayments,
+        failedPayments,
         totalRevenue: totalRevenueResult._sum.amount || 0,
         platformRevenue: platformRevenueResult._sum.platformAmount || 0,
         laundryRevenue: laundryRevenueResult._sum.laundryShopAmount || 0,
@@ -116,9 +122,16 @@ export const getRecentOrders = async (req, res) => {
   }
 };
 
+const ROLES = ["CUSTOMER", "LAUNDRY_OWNER", "DRIVER", "ADMIN"];
+
 export const getAllUsers = async (req, res) => {
+  const { role } = req.query;
+  if (role !== undefined && !ROLES.includes(role)) {
+    return res.status(400).json({ message: `role must be one of ${ROLES.join(", ")}` });
+  }
   try {
     const users = await prisma.user.findMany({
+      where: role ? { role } : undefined,
       select: userSelect,
       orderBy: {
         createdAt: "desc",

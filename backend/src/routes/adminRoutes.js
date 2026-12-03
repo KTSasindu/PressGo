@@ -86,6 +86,14 @@ router.get(
  *       - Admin
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: role
+ *         required: false
+ *         description: Return only users with this role.
+ *         schema:
+ *           type: string
+ *           enum: [CUSTOMER, LAUNDRY_OWNER, DRIVER, ADMIN]
  *     responses:
  *       200:
  *         description: Users fetched successfully

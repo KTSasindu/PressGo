@@ -154,6 +154,15 @@ router.patch(
  *       - Payments
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         description: Return only the newest N payments (1-100).
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
  *     responses:
  *       200:
  *         description: Payments fetched successfully

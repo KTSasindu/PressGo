@@ -88,8 +88,13 @@ export const updatePaymentStatus = async (req, res) => {
 };
 
 export const getAllPayments = async (req, res) => {
+  const limit = req.query.limit === undefined ? undefined : Number(req.query.limit);
+  if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= 100)) {
+    return res.status(400).json({ message: "limit must be a whole number from 1 to 100" });
+  }
   try {
     const payments = await prisma.payment.findMany({
+      take: limit,
       include: {
         order: {
           include: {

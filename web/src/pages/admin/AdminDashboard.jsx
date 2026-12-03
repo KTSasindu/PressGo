@@ -35,7 +35,6 @@ const formatDate = (value) =>
 function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
-  const [allPayments, setAllPayments] = useState([]);
   const [recentPayments, setRecentPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,14 +50,13 @@ function AdminDashboard() {
         const [statsResponse, recentOrdersResponse, paymentsResponse] = await Promise.all([
           apiClient.get("/admin/dashboard-stats"),
           apiClient.get("/admin/recent-orders"),
-          apiClient.get("/payments/admin/all"),
+          apiClient.get("/payments/admin/all", { params: { limit: 6 } }),
         ]);
 
         if (isMounted) {
           setStats(statsResponse.data?.stats || null);
           setRecentOrders(recentOrdersResponse.data?.orders || []);
-          setAllPayments(paymentsResponse.data?.payments || []);
-          setRecentPayments((paymentsResponse.data?.payments || []).slice(0, 6));
+          setRecentPayments(paymentsResponse.data?.payments || []);
         }
       } catch (fetchError) {
 
@@ -160,12 +158,12 @@ function AdminDashboard() {
     },
     {
       label: "Pending Payments",
-      value: allPayments.filter((payment) => payment?.status === "PENDING").length,
+      value: stats?.pendingPayments ?? 0,
       tone: "text-amber-200",
     },
     {
       label: "Failed Payments",
-      value: allPayments.filter((payment) => payment?.status === "FAILED").length,
+      value: stats?.failedPayments ?? 0,
       tone: "text-red-200",
     },
   ];

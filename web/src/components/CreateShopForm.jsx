@@ -8,8 +8,8 @@ export default function CreateShopForm({ onCreated }) {
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    apiClient.get("/admin/users", { signal: controller.signal })
-      .then(({ data }) => setOwners(data.users.filter(user => user.role === "LAUNDRY_OWNER")))
+    apiClient.get("/admin/users", { params: { role: "LAUNDRY_OWNER" }, signal: controller.signal })
+      .then(({ data }) => setOwners(data.users))
       .catch(err => { if (!controller.signal.aborted) setError(getApiErrorMessage(err, "Unable to load owners.")); });
     return () => controller.abort();
   }, []);
