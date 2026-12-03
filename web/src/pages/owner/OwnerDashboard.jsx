@@ -380,6 +380,26 @@ function OwnerWorkspace({ shopId, onRename }) {
     }
   };
 
+  // Retired services stay on old orders and receipts but customers can no longer book them.
+  const handleToggleServiceActive = async (service) => {
+    const nextActive = service.isActive === false;
+    try {
+      setUpdatingServiceId(service.id);
+      setServicesError("");
+      setServiceSuccess("");
+      const response = await apiClient.patch(`/services/${service.id}`, { isActive: nextActive });
+      const updatedService = response.data?.service;
+      setServices((current) =>
+        current.map((row) => (row.id === service.id ? updatedService || { ...row, isActive: nextActive } : row))
+      );
+      setServiceSuccess(nextActive ? "Service restored. Customers can book it again." : "Service retired. Customers can no longer book it.");
+    } catch (toggleError) {
+      setServicesError(getApiErrorMessage(toggleError, "Unable to update the service right now."));
+    } finally {
+      setUpdatingServiceId(null);
+    }
+  };
+
   const handleDeleteService = async (serviceId) => {
     try {
       setDeletingServiceId(serviceId);
@@ -940,6 +960,11 @@ function OwnerWorkspace({ shopId, onRename }) {
                           <div>
                             <h3 className="text-xl font-semibold text-white">
                               {service?.name || "Service"}
+                              {service?.isActive === false && (
+                                <span className="ml-3 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 align-middle text-xs font-semibold text-amber-200">
+                                  Retired
+                                </span>
+                              )}
                             </h3>
                             <p className="mt-2 text-sm leading-7 text-slate-300">
                               {service?.description || "No description provided."}
@@ -982,6 +1007,18 @@ function OwnerWorkspace({ shopId, onRename }) {
                             onClick={() => startEditingService(service)}
                           >
                             Edit Service
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={updatingServiceId === service.id}
+                            onClick={() => handleToggleServiceActive(service)}
+                          >
+                            {updatingServiceId === service.id
+                              ? "Saving..."
+                              : service?.isActive === false
+                                ? "Restore Service"
+                                : "Retire Service"}
                           </button>
                           <button
                             type="button"

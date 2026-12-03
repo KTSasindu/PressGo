@@ -254,6 +254,17 @@ try {
   assert.equal((await api.get(`/api/laundries/${second.id}`).expect(200)).body.shop.services[0].name, "Changed catalog service");
   console.log("Booked service terms and unit price survived catalog changes and booking retries");
 
+  const listed = async () => (await api.get(`/api/laundries/${second.id}`).expect(200)).body.shop.services.some(row => row.id === service.id);
+  await api.delete(`/api/services/${service.id}`).set(auth(owner.token)).expect(409);
+  await api.patch(`/api/services/${service.id}`).set(auth(owner.token)).send({ isActive: false }).expect(200);
+  assert.equal(await listed(), false);
+  await api.post("/api/orders").set(auth(customer.token)).send(booking).expect(400);
+  const ownerCatalog = await api.get("/api/services/owner/my-services").query({ shopId: second.id }).set(auth(owner.token)).expect(200);
+  assert.equal(ownerCatalog.body.services.find(row => row.id === service.id).isActive, false);
+  await api.patch(`/api/services/${service.id}`).set(auth(owner.token)).send({ isActive: true }).expect(200);
+  assert.equal(await listed(), true);
+  console.log("A booked service can be retired from booking and restored, but not deleted");
+
   const a = await createOperator("ADMIN", "admin-a@example.test");
   const b = await createOperator("ADMIN", "admin-b@example.test");
   const demotions = await Promise.all([roleChange(a, b.id, "CUSTOMER"), roleChange(b, a.id, "CUSTOMER")]);

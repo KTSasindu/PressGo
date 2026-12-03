@@ -1,5 +1,44 @@
 # PressGo project status
 
+## Milestone 4 batch 2: service retirement, hidden inactive shops, mobile password change (2026-12-03, uncommitted)
+
+- **Service retirement.** Services have an `isActive` flag (migration 11, default `true`, so every existing service stays bookable). Owners retire or restore a service from the owner dashboard. Retired services disappear from discovery, the shop page and `/api/services/shop/:id`, and a booking for one is refused with 400. They still appear in the owner's catalog with a "Retired" badge, and old orders and receipts are unchanged. Deleting a service that has orders still returns 409, and the message now tells the owner to retire it instead.
+- **Inactive shops hidden.** `GET /api/laundries/:id` and `/api/services/shop/:id` no longer return deactivated shops to the public. Admin and owner views are unchanged.
+- **Mobile password change.** The shared Account tab in both Flutter apps has change-password and sign-out-of-all-devices controls. A password change stores the new token on the device.
+- **API change.** `POST /api/auth/sign-out-everywhere` now returns 200 with a JSON message instead of 204, because the Flutter client decodes every response as JSON.
+
+Verification: Jest with the same `Prisma.Decimal` stand-in, 9 suites and 55 tests passed (8 new in `tests/catalog.test.js`; 7 of them fail on the previous code, and the eighth is an existing ownership guard). All 11 migrations applied to a fresh PostgreSQL 16 database, and a new service defaulted to active. The web build and polling test passed. `tests/isolated-workflow.mjs` gained a retire/restore/delete check, but it was **not run**, because it needs the generated Prisma client. Flutter wasn't available (the SDK host was blocked), so the Dart changes and the new `api_test.dart` case were **not compiled or run**.
+
+## Milestone 4 batch 1: money, email and session hardening (2026-12-02, uncommitted)
+
+A fresh review against the code found six problems the earlier audits missed. All six are fixed in the working tree.
+
+- **Order quantities and money.** Quantities were unbounded, so a 0.0001 kg booking cost almost nothing. Quantities must now be 0.5 to 100 in 0.5 steps (whole numbers for item services, as before), and an order holds at most 20 lines. Service prices are limited to two decimal places and 1,000,000. Order totals and the 10% platform commission are rounded to cents (half-up), so a 333.33 order records 33.33 commission instead of 33.333. Both web (whole steps) and Flutter (0.5 kg steps) already send valid quantities.
+- **Case-insensitive email.** `Kasun@Gmail.com` and `kasun@gmail.com` were separate accounts, and logins failed when the capitalization differed. New accounts are stored in lowercase, and migration 10 changes `User.email` to `CITEXT` so lookups and the unique constraint ignore case. Existing mixed-case emails keep working. See DEPLOYMENT.md for the duplicate check to run before migrating.
+- **Password change.** `PATCH /api/auth/me/password` verifies the current password, stores the new hash, revokes every other session and returns a fresh token. It shares the 5-per-minute auth rate limit. The web Profile page has the form. Forgotten-password recovery is still missing because it needs an email provider.
+- **Sign out of all devices.** `POST /api/auth/sign-out-everywhere` revokes every token for the account (the existing `sessionVersion` mechanism). The web Profile page has the button. Ordinary sign-out still clears only the current device, so signing out on the web doesn't sign the phone out.
+- **Input limits.** Free-text fields now have maximum lengths (names 100–120, addresses 300, notes 500, review comments 1000, payment method 40, phones 25). Shop hours must be empty or 24-hour HH:MM.
+- **Notification feed.** `GET /api/notifications/my` returns the newest 100 entries instead of the full history on every one-minute poll.
+- **Web security headers.** Vercel now sends `nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, a `Permissions-Policy` that blocks camera, microphone and location, and a minimal CSP (frame-ancestors, object-src, base-uri). A script and connect CSP needs the final Render API origin and a browser check, so it remains open.
+
+### Verification actually executed
+
+- The shell on the developer Mac stopped responding during this session. Checks ran in a separate Linux workspace on copies of the files.
+- Prisma could not download its engine checksums there (the host was blocked by network policy), so `prisma validate`, `prisma generate` and `prisma migrate diff` were **not run**. Run them before committing.
+- Jest ran with `@prisma/client` replaced by a local stand-in that exports only `Prisma.Decimal`; every suite already mocks the database. Result: 8 suites, 47 tests passed (32 existing plus 15 new in `tests/hardening.test.js`). The same 15 new tests fail against the previous code, and the 32 existing tests pass there, so the stand-in doesn't change outcomes.
+- All ten migrations were applied with `psql` to fresh PostgreSQL 16 databases. On one, a mixed-case account survived migration 10, matched a different-case lookup, and a case-variant insert was rejected. On the other, a pre-existing case-duplicate made migration 10 fail with no change, as designed.
+- Validation rules were checked directly: quantity 0.0001/0.25/100.5/1e9 rejected, 0.5/1/2.5/100 accepted; price 12.345 rejected, 0.1+0.2 accepted; empty shop hours accepted, 8:00/24:00 rejected.
+- `npm test` (web polling test) passed and `npm run build` succeeded with Vite.
+- Not run: the isolated PostgreSQL workflow, the Playwright browser acceptance, Flutter analysis and tests, Docker.
+
+### Still open from this review
+
+- No forgotten-password flow (needs an email provider decision).
+- Admin lists (orders, payments, reviews, deliveries, notifications) have no pagination.
+- The server doesn't check pickup times against shop hours. Doing that needs a shop or platform time zone.
+- Money columns are still unconstrained `numeric`. The new code writes cents only; converting columns to `numeric(12,2)` needs a check of existing rows first.
+- The unused root `node_modules/` (240 packages with no root dependencies) can be deleted.
+
 ## Receipt history and production policy
 
 Customer, owner, admin and driver order responses now keep the booked service name, unit, description, estimate and unit price after catalog edits. Existing clients continue reading item.service. The ninth migration captured the current catalog terms for all 10 historical lines in the disposable restore rehearsal. Older catalog values predating this migration cannot be reconstructed. Fresh migration, Prisma diff and the cross-role receipt/retry checks passed.

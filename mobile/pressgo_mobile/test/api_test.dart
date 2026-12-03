@@ -100,4 +100,43 @@ void main() {
       expect(await resumed.storage.read(key: 'pressgo.session.DRIVER'), isNull);
     },
   );
+  test(
+    'password change replaces the stored token and sign-out everywhere clears it',
+    () async {
+      final seen = <String>[];
+      final client = MockClient((request) async {
+        seen.add('${request.method} ${request.url.path} ${request.headers['Authorization']}');
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response(
+              jsonEncode({'user': {'id': 2, 'role': 'CUSTOMER'}, 'token': 'old-token'}),
+              200,
+            );
+          case '/api/auth/me/password':
+            expect(jsonDecode(request.body), {
+              'currentPassword': 'Old-pass1',
+              'newPassword': 'New-pass1',
+            });
+            return http.Response(
+              jsonEncode({'user': {'id': 2, 'role': 'CUSTOMER'}, 'token': 'new-token'}),
+              200,
+            );
+          default:
+            return http.Response('{"message":"Signed out of all devices"}', 200);
+        }
+      });
+      final api = PressGoApi(
+        'CUSTOMER',
+        Uri.parse('https://host.test/api'),
+        client: client,
+      );
+      await api.signIn('c@example.test', 'Old-pass1');
+      await api.changePassword('Old-pass1', 'New-pass1');
+      expect(await api.storage.read(key: 'pressgo.session.CUSTOMER'), 'new-token');
+      await api.signOutEverywhere();
+      expect(seen.last, 'POST /api/auth/sign-out-everywhere Bearer new-token');
+      expect(api.user, isNull);
+      expect(await api.storage.read(key: 'pressgo.session.CUSTOMER'), isNull);
+    },
+  );
 }

@@ -121,6 +121,8 @@ class ProfilePage extends StatelessWidget {
               api: api,
               user: data['user'],
             ),
+            const Divider(height: 32),
+            PasswordForm(api: api),
           ],
         ),
       ),
@@ -128,6 +130,66 @@ class ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: ActionButton('Sign out', api.signOut),
       ),
+    ],
+  );
+}
+
+class PasswordForm extends StatefulWidget {
+  final PressGoApi api;
+  const PasswordForm({super.key, required this.api});
+  @override
+  State<PasswordForm> createState() => _PasswordFormState();
+}
+
+class _PasswordFormState extends State<PasswordForm> {
+  final current = TextEditingController();
+  final next = TextEditingController();
+  @override
+  void dispose() {
+    current.dispose();
+    next.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Password and sessions',
+          style: Theme.of(context).textTheme.titleMedium),
+      TextField(
+        controller: current,
+        obscureText: true,
+        autofillHints: const [AutofillHints.password],
+        decoration: const InputDecoration(labelText: 'Current password'),
+      ),
+      TextField(
+        controller: next,
+        obscureText: true,
+        autofillHints: const [AutofillHints.newPassword],
+        decoration: const InputDecoration(
+          labelText: 'New password',
+          helperText:
+              '8+ characters with upper and lower case letters and a number. '
+              'Other devices will be signed out.',
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 8),
+      ActionButton('Change password', () async {
+        await widget.api.changePassword(current.text, next.text);
+        current.clear();
+        next.clear();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password changed. Other devices were signed out.'),
+            ),
+          );
+        }
+      }),
+      const SizedBox(height: 8),
+      ActionButton('Sign out of all devices', widget.api.signOutEverywhere),
     ],
   );
 }

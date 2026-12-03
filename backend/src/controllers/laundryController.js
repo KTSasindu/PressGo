@@ -62,7 +62,7 @@ export const getActiveLaundryShops = async (req, res) => {
         status: "ACTIVE",
       },
       include: {
-        services: true,
+        services: { where: { isActive: true } },
       },
       orderBy: {
         createdAt: "desc",
@@ -80,8 +80,9 @@ export const getLaundryShopById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const shop = await prisma.laundryShop.findUnique({
-      where: { id: Number(id) },
+    // Public shop page: deactivated shops and retired services are hidden.
+    const shop = await prisma.laundryShop.findFirst({
+      where: { id: Number(id), status: "ACTIVE" },
       include: {
         owner: {
           select: {
@@ -89,7 +90,7 @@ export const getLaundryShopById = async (req, res) => {
             name: true,
           },
         },
-        services: true,
+        services: { where: { isActive: true } },
       },
     });
 

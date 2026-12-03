@@ -45,7 +45,7 @@ enum PaymentStatus {
 model User {
   id        Int      @id @default(autoincrement())
   name      String
-  email     String   @unique
+  email     String   @unique @db.Citext
   phone     String?
   sessionVersion Int @default(0)
   password  String
@@ -84,6 +84,7 @@ model Service {
   price         Decimal
   unitType      ServiceUnit
   estimatedTime String?
+  isActive      Boolean     @default(true)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 

@@ -1,8 +1,8 @@
 import express from "express";
-import { registerUser, loginUser, getProfile, updateProfile } from "../controllers/authController.js";
+import { registerUser, loginUser, getProfile, updateProfile, changePassword, signOutEverywhere } from "../controllers/authController.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import authMiddleware from "../middlewares/authMiddleware.js";
-import { registerSchema, loginSchema, profileSchema } from "../validations/authValidation.js";
+import { registerSchema, loginSchema, profileSchema, changePasswordSchema } from "../validations/authValidation.js";
 
 const router = express.Router();
 
@@ -121,4 +121,46 @@ router.post("/login", validate(loginSchema), loginUser);
  */
 router.get("/me", authMiddleware, getProfile);
 router.patch("/me", authMiddleware, validate(profileSchema), updateProfile);
+
+/**
+ * @swagger
+ * /api/auth/me/password:
+ *   patch:
+ *     summary: Change the signed-in user's password
+ *     description: Verifies the current password, signs out every other device and returns a new token for this one.
+ *     tags:
+ *       - Authentication
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [currentPassword, newPassword]
+ *             additionalProperties: false
+ *             properties:
+ *               currentPassword: { type: string, format: password }
+ *               newPassword: { type: string, format: password, minLength: 8 }
+ *     responses:
+ *       200: { description: New token and sanitized user }
+ *       400: { description: Validation failed or current password is incorrect }
+ *       401: { description: Session is no longer valid }
+ */
+router.patch("/me/password", authMiddleware, validate(changePasswordSchema), changePassword);
+
+/**
+ * @swagger
+ * /api/auth/sign-out-everywhere:
+ *   post:
+ *     summary: Sign out of every device
+ *     description: Revokes every token issued to this account, including the current one.
+ *     tags:
+ *       - Authentication
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: All sessions revoked }
+ *       401: { description: Not signed in }
+ */
+router.post("/sign-out-everywhere", authMiddleware, signOutEverywhere);
 export default router;

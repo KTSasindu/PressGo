@@ -35,7 +35,7 @@ export const createOrder = async (req, res) => {
     if (Date.parse(pickupDate) <= Date.now()) return { status: 400, message: "Choose a future pickup time" };
     const shop = await tx.laundryShop.findUnique({
       where: { id: laundryShopId },
-      include: { services: { where: { id: { in: items.map(item => item.serviceId) } } } },
+      include: { services: { where: { id: { in: items.map(item => item.serviceId) }, isActive: true } } },
     });
     if (shop?.status !== "ACTIVE") return { status: 404, message: "Active laundry shop not found" };
     const catalog = new Map(shop.services.map(service => [service.id, service]));
@@ -50,6 +50,8 @@ export const createOrder = async (req, res) => {
       totalAmount = totalAmount.plus(new Prisma.Decimal(service.price).times(quantity));
       orderItems.push({ serviceId, quantity, price: service.price, serviceSnapshot: serviceSnapshot(service) });
     }
+    // Store money in whole cents so payment amounts and commissions reconcile exactly.
+    totalAmount = totalAmount.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const order = await tx.order.create({
       data: {
         customerId, requestId, laundryShopId, pickupAddress, pickupDate: new Date(pickupDate), totalAmount,

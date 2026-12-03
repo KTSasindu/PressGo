@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma.js";
 
+const PLATFORM_RATE = 10; // percent of the order total
+
 const orderScope = (user) => {
   if (user.role === "LAUNDRY_OWNER") return { laundryShop: { ownerId: user.id } };
   if (user.role === "CUSTOMER") return { customerId: user.id };
@@ -13,12 +15,13 @@ async function recordStatus(tx, order, status) {
     ...(status === "PAID" || status === "PENDING" ? { status: { notIn: ["REJECTED", "CANCELLED"] } } : {}),
   }, data: { paymentStatus: status } });
   if (status === "PAID") {
-    const platformAmount = new Prisma.Decimal(order.totalAmount).div(10);
+    const platformAmount = new Prisma.Decimal(order.totalAmount).times(PLATFORM_RATE).div(100)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     await tx.commission.upsert({
       where: { orderId: order.id },
       update: {},
       create: {
-        orderId: order.id, platformRate: 10, platformAmount,
+        orderId: order.id, platformRate: PLATFORM_RATE, platformAmount,
         laundryShopAmount: new Prisma.Decimal(order.totalAmount).minus(platformAmount),
       },
     });

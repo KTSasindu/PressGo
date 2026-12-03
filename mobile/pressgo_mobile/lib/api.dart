@@ -159,6 +159,26 @@ class PressGoApi extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Changes the password. The server revokes every other session and returns
+  /// a new token for this device, which replaces the stored one.
+  Future<void> changePassword(String current, String next) async {
+    final data = await patch('/auth/me/password', {
+      'currentPassword': current,
+      'newPassword': next,
+    });
+    final token = data['token'] as String;
+    await storage.write(key: _storageKey, value: token);
+    _token = token;
+    user = data['user'] as Json;
+    notifyListeners();
+  }
+
+  /// Revokes every token for this account, then clears this device.
+  Future<void> signOutEverywhere() async {
+    await post('/auth/sign-out-everywhere', {});
+    await signOut();
+  }
+
   Future<void> signOut() async {
     _token = null;
     user = null;

@@ -3,14 +3,18 @@ import { z } from "zod";
 export const createOrderSchema = z.object({
   requestId: z.string().regex(/^[0-9a-f]{32}$/, "Invalid booking request ID").optional(),
   laundryShopId: z.number().int().positive(),
-  pickupAddress: z.string().min(3),
+  pickupAddress: z.string().trim().min(3).max(300),
   pickupDate: z.string().datetime(),
   items: z.array(
     z.object({
       serviceId: z.number().int().positive(),
-      quantity: z.number().positive(),
+      // Weight services use 0.5 kg steps; item services must be whole (checked against the catalog).
+      quantity: z.number()
+        .min(0.5, "Quantity must be at least 0.5")
+        .max(100, "Quantity cannot exceed 100")
+        .multipleOf(0.5, "Quantity must be in steps of 0.5"),
     })
-  ).min(1),
+  ).min(1).max(20),
 });
 
 export const updateOrderStatusSchema = z.object({
@@ -25,5 +29,5 @@ export const updateOrderStatusSchema = z.object({
     "CANCELLED",
     "REJECTED",
   ]),
-  note: z.string().optional(),
+  note: z.string().trim().max(500).optional(),
 });

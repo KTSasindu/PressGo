@@ -12,6 +12,8 @@ Use Node 24 with the Render service root set to `backend`. Supply a Neon Postgre
 | Release | `npx --no-install prisma migrate deploy` | Apply checked-in migrations once in the approved release environment before serving traffic. Set DIRECT_DATABASE_URL to the authorized direct Neon connection for Prisma CLI operations when the runtime URL uses a pooler. |
 | Start | `npm start` | Start Express on the host-provided port. |
 
+The tenth migration (`20261202000400_case_insensitive_email`) enables the `citext` extension and makes `User.email` case-insensitive. Neon and the Compose image both allow `citext`. Before applying it to a database with existing accounts, run `SELECT lower(email), array_agg(id) FROM "User" GROUP BY lower(email) HAVING count(*) > 1;`. Any row it returns is a pair of accounts that differ only by letter case, and the migration will stop without changing anything until an operator merges or renames them.
+
 If a hosting plan lacks a release command, use an approved release job for migrations. Review pending SQL, take a backup and establish recovery steps before changing a persistent database. Keep demo seeding confined to disposable non-production databases. Generating the client requires a configured datasource URL and makes no schema changes.
 
 ## First administrator
